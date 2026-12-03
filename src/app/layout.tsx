@@ -5,7 +5,7 @@ import "./globals.css";
 
 const serif = Instrument_Serif({
   variable: "--font-serif",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   weight: "400",
   style: ["normal", "italic"],
   display: "swap",
@@ -13,14 +13,14 @@ const serif = Instrument_Serif({
 
 const sans = Inter_Tight({
   variable: "--font-sans",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   weight: ["300", "400", "500"],
   display: "swap",
 });
 
 const mono = JetBrains_Mono({
   variable: "--font-mono",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   weight: ["400", "500"],
   display: "swap",
 });
