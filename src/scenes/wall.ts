@@ -129,7 +129,7 @@ export const createWall: SceneFactory = (ctx) => {
     update(S) {
       cam.aspect = stage.cssW / stage.cssH;
       cam.fov = ctx.fitFov(30);
-      const t = S.t;
+      const t = S.at; // ambient; the entry fade uses the shot clock S.t
       if (fontsReady) items.forEach((it, i) => {
         if (!it.drawn) draw(it, i);
       });
@@ -138,7 +138,7 @@ export const createWall: SceneFactory = (ctx) => {
         to = STOPS[b];
       camX = lerp(from, to, S.k(b, 0, b === 0 ? 3.4 : 1.9, io3));
       items.forEach((it) => {
-        const a = clamp((camX + 3.4 - it.x) / 1.4) * clamp(t / 0.8);
+        const a = clamp((camX + 3.4 - it.x) / 1.4) * clamp(S.t / 0.8);
         const rot = (1 - out3(a)) * 1.1 + clamp((camX - it.x) * 0.06, -0.18, 0.18);
         for (const m of [it.m, it.mm]) {
           const u = m.material.uniforms;

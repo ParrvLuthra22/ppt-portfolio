@@ -193,6 +193,11 @@ async function main(): Promise<void> {
       `|---|---|---|---|---|---|`,
       ...rows.map((r) => `| ${r.file} | ${r.key} | ${r.beat} | ${r.bt.toFixed(2)} | ${r.visiblePct.toFixed(3)} | ${r.meanDiff.toFixed(2)} |`),
       ``,
+      `Expected differences: the Scroll / Play switch (bottom-left) and its hint are not in legacy (~0.1% everywhere).`,
+      `Vesper's amp/listen/warn and Experience's travel are computed from time rather than integrated per frame, so after`,
+      `a cold go() they show the settled state autoplay reaches (Vesper beats 2-4 orange, Experience streak offsets), where`,
+      `legacy shows whatever its smoothers had accumulated.`,
+      ``,
       `Console errors: ${errors.length ? "\n\n" + errors.map((e) => `- ${e}`).join("\n") : "none"}`,
       ``,
     ].join("\n");

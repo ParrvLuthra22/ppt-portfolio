@@ -189,11 +189,12 @@ export const createDrishti: SceneFactory = (ctx) => {
     update(S) {
       cam.aspect = stage.cssW / stage.cssH;
       cam.fov = ctx.fitFov(35);
-      const t = S.t;
+      const t = S.at, // ambient: people, scuffle wobble, blink, sway
+        st = S.t; // shot: monitors switching on, glow fade-in
       for (let i = 0; i < mons.length; i++) {
         const m = mons[i];
-        const on = clamp((t - m.delay) / 0.35);
-        m.u.uOn.value = on * (0.75 + 0.25 * Math.min(1, (t - m.delay) * 3)) * (1 + 0.15 * Math.sin(t * 40 + i) * (1 - on));
+        const on = clamp((st - m.delay) / 0.35);
+        m.u.uOn.value = on * (0.75 + 0.25 * Math.min(1, (st - m.delay) * 3)) * (1 + 0.15 * Math.sin(st * 40 + i) * (1 - on));
         m.u.uT.value = t;
         m.u.uBox.value = i === FOC ? S.k(1, 0.9, 1.8, lin) : S.k(0, 1.6, 2.6, lin) * 0.75 * (1 - S.k(1, 0, 1.4, lin));
         for (let k = 0; k < 12; k++) {
@@ -216,7 +217,7 @@ export const createDrishti: SceneFactory = (ctx) => {
       P[1].set(lerp(a1.x, MEET.x + 0.026, ap) + j * Math.sin(t * 13.7 + 1), lerp(a1.y, MEET.y + 0.012, ap) + j * Math.cos(t * 16.9), al > 0 ? 1 : 0);
       F.u.uFA.value = al * (S.beat === 2 && S.bt < 2.6 ? 0.65 + 0.35 * Math.sign(Math.sin(t * 14)) : 1);
       F.u.uFB.value.set(MEET.x * A, MEET.y + 0.012, 0.095, 0.072);
-      glowMat.uniforms.uA.value = clamp(t / 1.5);
+      glowMat.uniforms.uA.value = clamp(st / 1.5);
       // camera: wide wall -> push into the focus feed; feed sits left, text column on the right
       const mx = S.mouse.x,
         my = S.mouse.y;
@@ -243,7 +244,7 @@ export const createDrishti: SceneFactory = (ctx) => {
       R.render(scene, cam);
     },
     text(g, S) {
-      const t = S.t,
+      const t = S.at,
         inFeed = S.k(1, 1.4, 2.4, lin);
       // beat 0: title over the floor
       const t0 = S.k(0, 0.6, 2.2, lin) * (1 - S.k(1, 0, 0.8, lin));

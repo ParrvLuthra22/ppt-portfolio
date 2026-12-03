@@ -20,12 +20,15 @@ export interface ChapterInfo {
   beats: number;
 }
 
+/** Scroll: the page scroll drives the film. Play: the film autoplays as in legacy, and the scroll follows. */
+export type DeckMode = "scroll" | "play";
+
 export interface DeckSnapshot {
   status: "loading" | "ready" | "failed";
   chapters: readonly ChapterInfo[];
   cur: number;
   beat: number;
-  playing: boolean;
+  mode: DeckMode;
   ended: boolean;
   inTransition: boolean;
   notesOpen: boolean;
@@ -38,7 +41,7 @@ const initial: DeckSnapshot = {
   chapters: [],
   cur: 0,
   beat: 0,
-  playing: true,
+  mode: "scroll",
   ended: false,
   inTransition: false,
   notesOpen: false,
@@ -77,6 +80,7 @@ export interface DeckControls {
   goTo(i: number): void;
   restart(): void;
   interact(): void;
+  toggleMode(): void;
 }
 
 export const deckControls: { current: DeckControls | null } = { current: null };

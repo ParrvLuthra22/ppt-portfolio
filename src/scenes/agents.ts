@@ -82,7 +82,7 @@ export const createAgents: SceneFactory = (ctx) => {
     update(S) {
       cam.aspect = stage.cssW / stage.cssH;
       cam.fov = ctx.fitFov(32);
-      const t = S.t;
+      const t = S.at; // ambient: bob, edge pulses, sway
       morph = S.k(2, 0, 2.2, io3);
       for (let i = 0; i < 5; i++) {
         cur[i].lerpVectors(MM[i], AV[i], morph);

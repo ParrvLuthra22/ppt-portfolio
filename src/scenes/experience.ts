@@ -68,8 +68,16 @@ export const createExperience: SceneFactory = (ctx) => {
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, -1.2, -20);
   scene.add(floor);
-  let travel = 0,
-    lastT = -1;
+  /*
+   * Distance travelled down the corridor. Legacy integrated
+   * travel += dt * (1.1 + 9 * burst^2) every frame, burst = sin(pi * clamp(bt / 1.4)).
+   * Here it is the same integral in closed form, so it rewinds with the scroll:
+   * each finished beat's burst adds 9 * 0.7, the current one 9 * F(min(bt, 1.4)).
+   */
+  const RAMP = 1.4;
+  const burstArea = (s: number) => s / 2 - (RAMP / (4 * Math.PI)) * Math.sin((2 * Math.PI * s) / RAMP);
+  const travelAt = (at: number, beat: number, bt: number) =>
+    1.1 * at + 9 * (beat * burstArea(RAMP) + burstArea(clamp(bt, 0, RAMP)));
   const look = new Vector3();
   const beats = [
     { dur: 2.2, hold: 4.4 },
@@ -85,16 +93,13 @@ export const createExperience: SceneFactory = (ctx) => {
     update(S) {
       cam.aspect = stage.cssW / stage.cssH;
       cam.fov = ctx.fitFov(40);
-      const t = S.t;
-      const dt = lastT < 0 || t < lastT ? 0 : t - lastT;
-      lastT = t;
-      const burst = Math.sin(Math.PI * S.k(S.beat, 0, 1.4, lin));
-      travel += dt * (1.1 + burst * burst * 9);
+      const t = S.at; // ambient: corridor drift, sway; the entry fade uses the shot clock S.t
+      const burst = Math.sin(Math.PI * S.k(S.beat, 0, RAMP, lin));
       const u = meshMat.uniforms;
-      u.uTravel.value = travel;
+      u.uTravel.value = travelAt(t, S.beat, S.bt);
       u.uStretch.value = 1 + burst * burst * 5;
-      u.uOn.value = clamp(t / 1.2);
-      floorMat.uniforms.uOn.value = clamp(t / 1.2);
+      u.uOn.value = clamp(S.t / 1.2);
+      floorMat.uniforms.uOn.value = clamp(S.t / 1.2);
       cam.position.set(S.mouse.x * 0.18 + Math.sin(t * 0.4) * 0.05, S.mouse.y * 0.1 + Math.sin(t * 0.33) * 0.04, 0);
       look.set(-3.4 + S.mouse.x * 0.3, 0, -10);
       cam.lookAt(look);

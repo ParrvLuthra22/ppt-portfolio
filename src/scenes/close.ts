@@ -115,7 +115,7 @@ export const createClose: SceneFactory = (ctx) => {
     notes: notes.contact,
     update(S) {
       cam.aspect = stage.cssW / stage.cssH;
-      const t = S.t;
+      const t = S.at; // ambient: shimmer, slow orbit
       const lightP = S.k(0, 0.3, 3.2, lin),
         hk = S.k(1, 0.2, 1.6, io3),
         up = S.k(2, 0, 2.8, io3);

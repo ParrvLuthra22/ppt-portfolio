@@ -92,39 +92,75 @@ export const createVesper: SceneFactory = (ctx) => {
     ORIGIN = new Vector3();
   const USER = demo.user,
     VES = demo.agent;
-  let amp = 0,
-    warn = 0,
-    listen = 0;
+  const beats = [
+    { dur: 2.4, hold: 2.4 },
+    { dur: 5.8, hold: 1.6 },
+    { dur: 2.0, hold: 3.6 },
+    { dur: 2.2, hold: 4.0 },
+    { dur: 2.0, hold: 4.4 },
+  ] as const;
+  const kAt = (beat: number, bt: number, b: number, a: number, c: number, e: (x: number) => number) =>
+    beat > b ? 1 : beat < b ? 0 : e(clamp((bt - a) / (c - a)));
+  /** What the orb is driven towards at one moment: [speaking amp, listening, Guardian warning]. */
+  function drive(beat: number, bt: number, at: number): [number, number, number] {
+    let target = 0.05 + 0.03 * Math.sin(at * 1.3),
+      lis = 0;
+    if (beat === 1) {
+      if (bt > 0.2 && bt < 2.3) lis = voice(at * 1.3);
+      if (bt > 2.7 && bt < 5.6) target = 0.25 + 0.75 * voice(at);
+    }
+    if (beat === 2) target = 0.08;
+    return [target, lis, kAt(beat, bt, 2, 0.1, 0.9, out3) * (1 - kAt(beat, bt, 3, 0, 1.2, lin))];
+  }
+  /*
+   * Legacy eased amp, listen and warn towards drive() once per frame
+   * (x += (target - x) * min(1, dt * rate), rates 10, 10 and 6). Integrated
+   * state can't rewind, so this replays that exact filter at 60 Hz over the
+   * last 1.5 s of the scene's own timeline: a pure function of (beat, bt, at).
+   * After 90 steps the forgotten start weighs under 1e-4.
+   */
+  const STEP = 1 / 60,
+    STEPS = 90;
+  const smooth = { amp: 0, listen: 0, warn: 0 };
+  function smoothed(beat: number, bt: number, at: number): typeof smooth {
+    let b = beat,
+      x = bt - STEPS * STEP;
+    while (x < 0 && b > 0) {
+      b--;
+      x += beats[b].dur + beats[b].hold;
+    }
+    for (let n = 0; n <= STEPS; n++) {
+      const [target, lis, w] = drive(b, x, at - (STEPS - n) * STEP);
+      if (n === 0) {
+        smooth.amp = target;
+        smooth.listen = lis;
+        smooth.warn = w;
+      } else {
+        smooth.amp += (target - smooth.amp) * Math.min(1, STEP * 10);
+        smooth.listen += (lis - smooth.listen) * Math.min(1, STEP * 10);
+        smooth.warn += (w - smooth.warn) * Math.min(1, STEP * 6);
+      }
+      x += STEP;
+      if (b < beats.length - 1 && x >= beats[b].dur + beats[b].hold) {
+        x -= beats[b].dur + beats[b].hold;
+        b++;
+      }
+    }
+    return smooth;
+  }
   return {
     key: "vesper",
     exp: 1.05,
     bloom: 0.38,
-    beats: [
-      { dur: 2.4, hold: 2.4 },
-      { dur: 5.8, hold: 1.6 },
-      { dur: 2.0, hold: 3.6 },
-      { dur: 2.2, hold: 4.0 },
-      { dur: 2.0, hold: 4.4 },
-    ],
+    beats,
     notes: notes.vesper,
     update(S) {
       cam.aspect = stage.cssW / stage.cssH;
       cam.fov = ctx.fitFov(30);
-      const t = S.t,
-        dt = S.dt;
+      const t = S.at; // ambient: voice, orb and ring spin, shards, sway
       const on = S.k(0, 0, 1.6, out3);
       // who is speaking
-      let target = 0.05 + 0.03 * Math.sin(t * 1.3),
-        lis = 0;
-      if (S.beat === 1) {
-        if (S.bt > 0.2 && S.bt < 2.3) lis = voice(t * 1.3);
-        if (S.bt > 2.7 && S.bt < 5.6) target = 0.25 + 0.75 * voice(t);
-      }
-      if (S.beat === 2) target = 0.08;
-      amp += (target - amp) * Math.min(1, dt * 10);
-      listen += (lis - listen) * Math.min(1, dt * 10);
-      const w = S.k(2, 0.1, 0.9, out3) * (1 - S.k(3, 0, 1.2, lin));
-      warn += (w - warn) * Math.min(1, dt * 6);
+      const { amp, listen, warn } = smoothed(S.beat, S.bt, t);
       orbU.uT.value = t;
       orbU.uAmp.value = amp;
       orbU.uWarn.value = warn;
@@ -171,7 +207,7 @@ export const createVesper: SceneFactory = (ctx) => {
       R.render(scene, cam);
     },
     text(g, S) {
-      const t = S.t,
+      const t = S.at,
         X = 140,
         MW = 640;
       const c0 = S.k(0, 0.6, 2.3, lin) * (1 - S.k(1, 0, 0.6, lin));
@@ -198,7 +234,7 @@ export const createVesper: SceneFactory = (ctx) => {
         g.fillStyle = DIM;
         if (ut) g.fillText(ut, o[0], cy - 80);
         font(g, { family: FONT.mono, size: 14, weight: 500, ls: 2.5 });
-        g.fillStyle = warn > 0.5 ? "#ff6a50" : FAINT;
+        g.fillStyle = smooth.warn > 0.5 ? "#ff6a50" : FAINT;
         if (vt) g.fillText(demo.agentLabel, o[0], cy - 22);
         font(g, { family: FONT.serif, italic: true, size: 40 });
         g.fillStyle = BONE;

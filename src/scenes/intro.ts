@@ -56,7 +56,7 @@ export const createIntro: SceneFactory = (ctx) => {
       cam.updateMatrixWorld();
       sea.u.uInv.value.copy(cam.projectionMatrix).multiply(cam.matrixWorldInverse).invert();
       sea.u.uC.value.copy(cam.position);
-      sea.u.uT.value = S.t;
+      sea.u.uT.value = S.at;
     },
     render(rt) {
       sea.render(rt, false);

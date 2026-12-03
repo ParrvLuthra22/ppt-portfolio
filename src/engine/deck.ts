@@ -1,4 +1,5 @@
 import { clamp, io3, type Ease } from "./math";
+import type { Timeline } from "./timeline";
 import { transitionDuration, type TransitionName } from "./transitions";
 import type { Beat, SceneState } from "./types";
 
@@ -116,11 +117,6 @@ export class Deck {
     this.onChange();
   }
 
-  togglePlay(): void {
-    this.playing = !this.playing;
-    this.onChange();
-  }
-
   /** Advance clocks, autoplay and transitions by dt. Same order of operations as legacy frame(). */
   advance(dt: number): void {
     const adv = (i: number) => {
@@ -157,10 +153,39 @@ export class Deck {
     return (z.beat + clamp(z.bt / span)) / beats.length;
   }
 
-  state(i: number, dt: number, mouse: SceneState["mouse"]): SceneState {
+  /**
+   * Scroll mode: put the whole deck where the film is at time T. Pure: the
+   * same T always gives the same state, in either direction.
+   */
+  setTime(tl: Timeline, T: number): void {
+    const p = tl.at(T);
+    const before = this.cur,
+      beatBefore = this.st[this.cur].beat;
+    // as in legacy, cur stays on the outgoing scene until its transition ends
+    this.cur = p.trans ? p.trans.from : p.cur;
+    this.st[p.cur] = { ...p.st };
+    if (p.trans && p.fromSt) {
+      this.st[p.trans.from] = { ...p.fromSt };
+      this.trans = { ...p.trans };
+    } else this.trans = null;
+    const beats = this.cfg.beats[this.cur],
+      z = this.st[this.cur];
+    this.ended = !this.trans && this.cur === this.count - 1 && z.beat === beats.length - 1 && z.bt > beats[z.beat].dur * 0.8;
+    if (this.cur !== before || z.beat !== beatBefore) this.onChange();
+  }
+
+  /** Where the deck is on the film's clock (the inverse of setTime). */
+  time(tl: Timeline): number {
+    const z = this.st[this.cur];
+    return tl.timeOf(this.cur, z.beat, z.bt, this.trans);
+  }
+
+  /** drift: wall-clock seconds added to ambient time only (see SceneState.at). */
+  state(i: number, dt: number, mouse: SceneState["mouse"], drift = 0): SceneState {
     const s = this.st[i];
     return {
       t: s.t,
+      at: s.t + drift,
       dt,
       beat: s.beat,
       bt: s.bt,

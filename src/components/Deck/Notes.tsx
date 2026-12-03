@@ -14,7 +14,7 @@ export function Notes({ keys }: { keys: readonly (keyof typeof notes)[] }) {
   const chapter = chapters[cur];
   if (!key || !chapter) return null;
   return (
-    <div className={styles.notes}>
+    <div className={styles.notes} data-lenis-prevent>
       {notes[key][beat] ?? ""}
       <small>{ui.notesFooter(chapter.label, cur + 1, chapters.length, beat + 1, chapter.beats)}</small>
     </div>

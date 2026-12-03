@@ -11,8 +11,17 @@ export interface Beat {
 
 /** What a scene sees each frame. */
 export interface SceneState {
-  /** Seconds since the scene was entered. */
+  /**
+   * Seconds since the scene was entered: the shot clock. Drives anything that
+   * frames the shot (entry fades, camera pushes) and is fully scroll-driven.
+   */
   t: number;
+  /**
+   * Ambient time: t plus wall-clock drift while the film is held still in
+   * Scroll mode, so water, feeds and particles keep moving. Drives ambient
+   * motion only. Equal to t in Play mode from the start, as in legacy.
+   */
+  at: number;
   dt: number;
   beat: number;
   /** Seconds since the current beat started. */

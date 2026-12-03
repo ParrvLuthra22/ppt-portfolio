@@ -15,7 +15,6 @@
 html,
 body {
   margin: 0;
-  height: 100%;
   background: var(--bg);
   color: var(--bone);
   font: 14px/1.4 var(--font-sans), system-ui, sans-serif;

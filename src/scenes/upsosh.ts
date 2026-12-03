@@ -83,7 +83,7 @@ export const createUpsosh: SceneFactory = (ctx) => {
     update(S) {
       cam.aspect = stage.cssW / stage.cssH;
       cam.fov = ctx.fitFov(34);
-      const t = S.t;
+      const t = S.at; // ambient: map flow, pin pulse, slow orbit
       mapMat.uniforms.uT.value = t;
       mapMat.uniforms.uOn.value = S.k(0, 0, 2.2, out3);
       for (let i = 0; i < 6; i++) {

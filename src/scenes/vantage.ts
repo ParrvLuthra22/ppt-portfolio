@@ -153,7 +153,7 @@ export const createVantage: SceneFactory = (ctx) => {
     update(S) {
       cam.aspect = stage.cssW / stage.cssH;
       cam.fov = ctx.fitFov(32);
-      const t = S.t;
+      const t = S.at; // ambient; entry fades use the shot clock S.t
       head = S.k(0, 0.3, 4.8, lin) * 5.0 + S.k(1, 0, 3.0, lin) * 4.2 + S.k(2, 0, 1.4, out3) * 2.6;
       const fail = clamp((head - 6.2) / 0.4) * (1 - S.k(3, 0, 1.5, lin) * 0.4);
       for (const m of mats) {
@@ -162,10 +162,10 @@ export const createVantage: SceneFactory = (ctx) => {
         u.uT.value = t;
         u.uFail.value = fail;
       }
-      floorMat.uniforms.uG.value = clamp(t / 1.5);
+      floorMat.uniforms.uG.value = clamp(S.t / 1.5);
       floorMat.uniforms.uHead.value = head;
       sheet.position.x = X0 + head * SX;
-      sheetMat.uniforms.uA.value = clamp(t / 1.2) * (1 - S.k(2, 1.2, 2.2, lin));
+      sheetMat.uniforms.uA.value = clamp(S.t / 1.2) * (1 - S.k(2, 1.2, 2.2, lin));
       dp.scale(cam);
       // camera moves between four framings
       const b = S.beat,

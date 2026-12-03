@@ -2,14 +2,16 @@ import { Mesh, Points, type Material, type Object3D, type WebGLRenderer } from "
 import { bloom } from "./bloom";
 import { Deck } from "./deck";
 import { clamp } from "./math";
+import { ScrollDriver } from "./scroll";
 import { startLoop } from "./loop";
 import { createGL, createPostPasses, pass, raw, Tracker } from "./passes";
 import { createRenderer, destroyRenderer, rendererStats, Resolution } from "./renderer";
 import { createStage, fitFov, project } from "./stage";
-import { barFills, deckControls, deckStore, type LinkBox } from "./store";
+import { barFills, deckControls, deckStore, type DeckMode, type LinkBox } from "./store";
 import { buildTargets, disposeTargets, type Targets } from "./targets";
 import { Layer, loadFonts, resolveFonts } from "./text";
-import { createTransitions, type TransitionName } from "./transitions";
+import { Timeline } from "./timeline";
+import { CROSSFADE_DUR, createCrossfade, createTransitions, type TransitionName } from "./transitions";
 import type { Scene, SceneContext, SceneFactory } from "./types";
 
 export interface SceneEntry {
@@ -33,6 +35,14 @@ export interface DeckDebug {
   readonly stats: { renderersCreated: number; renderersAlive: number };
   /** Scene keys and beats, so tools can visit every beat. */
   readonly scenes: readonly { key: string; beats: readonly { dur: number; hold: number }[] }[];
+  /** Scroll or Play. */
+  mode: DeckMode;
+  /** Film time: where the deck is on the whole timeline (seconds). */
+  readonly T: number;
+  /** Scroll mode: jump the page scroll to film time T. */
+  seek(T: number): void;
+  /** Total film length and every beat's rest point. */
+  readonly timeline: { total: number; rests: readonly number[]; firstRest: readonly number[] };
 }
 
 declare global {
@@ -51,11 +61,13 @@ function disposeTree(root: Object3D): void {
   });
 }
 
+const debugParam = (): boolean => new URLSearchParams(location.search).get("debug") === "1";
+
 function debugEnabled(): boolean {
-  return process.env.NODE_ENV === "development" || new URLSearchParams(location.search).get("debug") === "1";
+  return process.env.NODE_ENV === "development" || debugParam();
 }
 
-export function createEngine(canvas: HTMLCanvasElement, entries: readonly SceneEntry[]): Engine | null {
+export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, entries: readonly SceneEntry[]): Engine | null {
   const maybeR = createRenderer(canvas);
   if (!maybeR) {
     deckStore.set({ status: "failed" });
@@ -69,6 +81,7 @@ export function createEngine(canvas: HTMLCanvasElement, entries: readonly SceneE
   const gl = createGL(R, engineTracker);
   const passes = createPostPasses(gl, engineTracker);
   const transitions = createTransitions(gl, engineTracker);
+  const crossfade = createCrossfade(gl, engineTracker);
   const layers = [new Layer(), new Layer()];
   let targets: Targets | null = null;
 
@@ -98,10 +111,94 @@ export function createEngine(canvas: HTMLCanvasElement, entries: readonly SceneE
   resolveFonts();
   const scenes: Scene[] = entries.map((e) => e.create(makeContext()));
 
-  const refreshUI = () =>
-    deckStore.set({ cur: deck.cur, beat: deck.st[deck.cur].beat, playing: deck.playing });
-  const deck = new Deck({ beats: scenes.map((s) => s.beats), enterWith: entries.map((e) => e.enter) }, refreshUI);
+  const keys = scenes.map((s) => s.key);
+  let hashReady = false;
+  /** Keeps #chapter in the URL without adding history entries; the intro has none. */
+  const syncHash = () => {
+    if (!hashReady) return;
+    const want = deck.cur === 0 ? "" : `#${keys[deck.cur]}`;
+    if (location.hash !== want) history.replaceState(history.state, "", want || location.pathname + location.search);
+  };
+  const refreshUI = () => {
+    deckStore.set({ cur: deck.cur, beat: deck.st[deck.cur].beat });
+    syncHash();
+  };
+  const cfg = { beats: scenes.map((s) => s.beats), enterWith: entries.map((e) => e.enter) };
+  const deck = new Deck(cfg, refreshUI);
+  const tl = new Timeline(cfg.beats, cfg.enterWith);
   deckStore.set({ chapters: entries.map((e, i) => ({ label: e.label, beats: scenes[i].beats.length })) });
+
+  /* ---------- Scroll / Play ---------- */
+  let mode: DeckMode = "scroll";
+  /** Wall-clock seconds added to ambient time while the film is held in Scroll mode (SceneState.at). */
+  let drift = 0;
+  let snappedAt = 0;
+  const driver = new ScrollDriver(spacer, tl.total, () => setMode("scroll"));
+
+  function setMode(m: DeckMode): void {
+    if (m === mode) return;
+    if (m === "scroll") {
+      // carry on from wherever Play left the deck; keep ambient motion continuous
+      const T = deck.time(tl),
+        before = deck.st[deck.cur].t;
+      deck.setTime(tl, T);
+      drift += before - deck.st[deck.cur].t;
+      driver.following = false;
+      driver.jump(T);
+      driver.lastUser = performance.now(); // let the snap settle a half-played beat
+    } else {
+      deck.setTime(tl, driver.T);
+      driver.jump(driver.T); // drop any scroll still easing
+      driver.following = true;
+      deck.playing = true;
+    }
+    mode = m;
+    deckStore.set({ mode });
+  }
+
+  /** Ease the scroll to film time T, faster for longer trips. */
+  function travel(T: number): void {
+    driver.to(T, clamp(0.5 + Math.abs(T - driver.aim) * 0.08, 0.6, 1.6));
+  }
+  function goChapter(i: number): void {
+    if (mode === "play") {
+      deck.goTo(i);
+      return;
+    }
+    const from = tl.sceneAt(driver.aim);
+    if (Math.abs(from - i) > 1) {
+      // don't fast-forward through every chapter in between: cut to just before this one's entry
+      if (i === 0) {
+        driver.jump(0);
+        return;
+      }
+      driver.jump(Math.max(0, tl.spans[i].start - 0.4));
+    }
+    travel(tl.firstRest(i));
+  }
+  function stepBeat(dir: 1 | -1): void {
+    if (mode === "play") {
+      if (dir > 0) deck.next();
+      else deck.prev();
+      return;
+    }
+    travel(dir > 0 ? tl.nextRest(driver.aim) : tl.prevRest(driver.aim));
+  }
+  function restart(): void {
+    if (mode === "play") deck.restart();
+    else {
+      driver.jump(0);
+      deck.setTime(tl, 0);
+    }
+  }
+  /** 600 ms after the user stops scrolling, ease to the nearest beat's rest point. */
+  function maybeSnap(now: number): void {
+    if (driver.touching || driver.animating || driver.lastUser <= snappedAt || now - driver.lastActivity < 600) return;
+    snappedAt = now;
+    const T = driver.T,
+      r = tl.nearestRest(T);
+    if (Math.abs(r - T) > 0.1) travel(r);
+  }
 
   let clock = 0;
   const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
@@ -123,19 +220,32 @@ export function createEngine(canvas: HTMLCanvasElement, entries: readonly SceneE
     }
   }
 
-  function frame(dt: number): void {
+  /**
+   * live: driven by the animation loop (scroll or autoplay). The debug step()
+   * hook passes false and always advances like legacy, for repeatable frames.
+   */
+  function frame(dt: number, live = false): void {
     if (!targets) return;
     clock += dt;
     mouse.x += (mouse.tx - mouse.x) * Math.min(1, dt * 2.5);
     mouse.y += (mouse.ty - mouse.y) * Math.min(1, dt * 2.5);
-    deck.advance(dt);
+    if (live && mode === "scroll") {
+      deck.setTime(tl, driver.T);
+      if (!debug.manual && !debugParam()) drift += dt;
+      const now = performance.now();
+      maybeSnap(now);
+      if (driver.lastUser > 0) interact();
+    } else {
+      deck.advance(dt);
+      if (live) driver.follow(deck.time(tl));
+    }
     const tr = deck.trans;
     const slots = tr ? [tr.from, tr.to] : [deck.cur];
     const { post, copy } = passes;
     slots.forEach((i, slot) => {
       if (!targets) return;
       const sc = scenes[i],
-        S = deck.state(i, dt, mouse);
+        S = deck.state(i, dt, mouse, drift);
       sc.update(S);
       const hdr = targets.hdr[slot];
       R.setRenderTarget(hdr);
@@ -156,7 +266,10 @@ export function createEngine(canvas: HTMLCanvasElement, entries: readonly SceneE
       post.u.uRes.value.set(stage.W, stage.H);
       post.render(targets.ldr[slot]);
     });
-    if (tr) {
+    if (tr && driver.reducedMotion) {
+      // reduced motion: every transition is a short crossfade at its start; the timeline is unchanged
+      crossfade.draw(targets.ldr[0], targets.ldr[1], clamp(tr.p / CROSSFADE_DUR), clock, stage.W, stage.H);
+    } else if (tr) {
       transitions[tr.type].draw(targets.ldr[0], targets.ldr[1], clamp(tr.p / tr.dur), clock, stage.W, stage.H);
     } else {
       copy.u.tA.value = targets.ldr[0].texture;
@@ -176,34 +289,49 @@ export function createEngine(canvas: HTMLCanvasElement, entries: readonly SceneE
   const interact = () => {
     if (!deckStore.get().touched) deckStore.set({ touched: true });
   };
+  const toggleMode = () => setMode(mode === "scroll" ? "play" : "scroll");
   const onClick = () => {
     interact();
     if (deck.ended) return;
-    deck.next();
+    stepBeat(1);
   };
   const onKey = (e: KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.target;
     if (t instanceof Element && t.closest("a,button") && (e.key === "Enter" || e.key === " ")) return;
-    if (["ArrowRight", "PageDown", "Enter"].includes(e.key)) {
+    if (["ArrowRight", "ArrowDown", "PageDown", "Enter"].includes(e.key)) {
       interact();
-      deck.next();
+      stepBeat(1);
       e.preventDefault();
-    } else if (["ArrowLeft", "PageUp"].includes(e.key)) {
+    } else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key)) {
       interact();
-      deck.prev();
+      stepBeat(-1);
       e.preventDefault();
     } else if (e.key === " ") {
       interact();
-      deck.togglePlay();
+      toggleMode();
       e.preventDefault();
     } else if (e.key === "n" || e.key === "N") {
       deckStore.set({ notesOpen: !deckStore.get().notesOpen });
     } else if (e.key === "r" || e.key === "R" || e.key === "Home") {
-      deck.restart();
+      restart();
+      e.preventDefault();
     } else if (/^[1-9]$/.test(e.key) && +e.key <= scenes.length) {
       interact();
-      deck.goTo(+e.key - 1);
+      goChapter(+e.key - 1);
     }
+  };
+  const onHash = () => {
+    const i = keys.indexOf(decodeURIComponent(location.hash.slice(1)) as (typeof keys)[number]);
+    goChapter(Math.max(0, i));
+  };
+  /* The mobile address bar resizes the viewport as it slides; rebuild targets once it settles. */
+  let resizeTimer = 0;
+  const onResize = () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => {
+      if (innerWidth !== stage.cssW || innerHeight !== stage.cssH) resize();
+    }, 150);
   };
   const onMove = (e: PointerEvent) => {
     mouse.tx = (e.clientX / stage.cssW) * 2 - 1;
@@ -212,13 +340,10 @@ export function createEngine(canvas: HTMLCanvasElement, entries: readonly SceneE
   canvas.addEventListener("click", onClick);
   addEventListener("keydown", onKey);
   addEventListener("pointermove", onMove);
-  addEventListener("resize", resize);
+  addEventListener("resize", onResize);
+  addEventListener("hashchange", onHash);
 
-  deckControls.current = {
-    goTo: (i) => deck.goTo(i),
-    restart: () => deck.restart(),
-    interact,
-  };
+  deckControls.current = { goTo: goChapter, restart, interact, toggleMode };
 
   /* ---------- debug hooks ---------- */
   const debug: DeckDebug = {
@@ -233,6 +358,17 @@ export function createEngine(canvas: HTMLCanvasElement, entries: readonly SceneE
     get stats() {
       return { renderersCreated: rendererStats.created, renderersAlive: rendererStats.alive };
     },
+    get mode() {
+      return mode;
+    },
+    set mode(m) {
+      setMode(m);
+    },
+    get T() {
+      return deck.time(tl);
+    },
+    seek: (T) => driver.jump(T),
+    timeline: { total: tl.total, rests: tl.rests, firstRest: scenes.map((_, i) => tl.firstRest(i)) },
   };
   if (debugEnabled()) window.__deck = debug;
 
@@ -242,11 +378,19 @@ export function createEngine(canvas: HTMLCanvasElement, entries: readonly SceneE
   let fadeTimer = 0;
   loadFonts().then(() => {
     if (disposed) return;
+    // opening /#vantage starts at Vantage
+    const start = keys.indexOf(decodeURIComponent(location.hash.slice(1)) as (typeof keys)[number]);
+    const T0 = start > 0 ? tl.firstRest(start) : 0;
+    driver.jump(T0);
+    deck.setTime(tl, T0);
+    hashReady = true;
     refreshUI();
     stopLoop = startLoop((rawDt) => {
       const dt = Math.min(0.05, rawDt);
       if (resolution.track(rawDt, stage)) resize();
-      if (!debug.manual) frame(dt);
+      if (debug.manual) return;
+      driver.tick(performance.now());
+      frame(dt, true);
     });
     frame(0);
     fadeTimer = window.setTimeout(() => deckStore.set({ status: "ready" }), 120);
@@ -261,7 +405,10 @@ export function createEngine(canvas: HTMLCanvasElement, entries: readonly SceneE
       canvas.removeEventListener("click", onClick);
       removeEventListener("keydown", onKey);
       removeEventListener("pointermove", onMove);
-      removeEventListener("resize", resize);
+      removeEventListener("resize", onResize);
+      removeEventListener("hashchange", onHash);
+      clearTimeout(resizeTimer);
+      driver.dispose();
       if (window.__deck === debug) delete window.__deck;
       deckControls.current = null;
       scenes.forEach((s) => s.dispose());
@@ -284,7 +431,7 @@ export function createEngine(canvas: HTMLCanvasElement, entries: readonly SceneE
  */
 let live: { canvas: HTMLCanvasElement; engine: Engine | null; timer: number } | null = null;
 
-export function acquireEngine(canvas: HTMLCanvasElement, entries: readonly SceneEntry[]): void {
+export function acquireEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, entries: readonly SceneEntry[]): void {
   if (live && live.canvas === canvas) {
     clearTimeout(live.timer);
     live.timer = 0;
@@ -294,7 +441,7 @@ export function acquireEngine(canvas: HTMLCanvasElement, entries: readonly Scene
     clearTimeout(live.timer);
     live.engine?.dispose();
   }
-  live = { canvas, engine: createEngine(canvas, entries), timer: 0 };
+  live = { canvas, engine: createEngine(canvas, spacer, entries), timer: 0 };
 }
 
 export function releaseEngine(canvas: HTMLCanvasElement): void {

@@ -84,3 +84,20 @@ export function createTransitions(gl: GL, tracker: Tracker): Transitions {
 }
 
 export const transitionDuration = (name: TransitionName): number => DUR[name];
+
+/** prefers-reduced-motion stand-in for every transition: a plain crossfade. Not in legacy. */
+export const CROSSFADE_DUR = 0.3;
+
+export function createCrossfade(gl: GL, tracker: Tracker): TransitionPass {
+  const p = pass(gl, tracker, `uniform sampler2D tA,tB; uniform float p; void main(){ o=vec4(mix(texture(tA,vUv).rgb,texture(tB,vUv).rgb,p),1.); }`, blank());
+  return {
+    dur: CROSSFADE_DUR,
+    p,
+    draw(a, b, prog) {
+      p.u.tA.value = a.texture;
+      p.u.tB.value = b.texture;
+      p.u.p.value = prog;
+      p.render(null);
+    },
+  };
+}
