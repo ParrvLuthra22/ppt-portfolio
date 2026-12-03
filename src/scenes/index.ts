@@ -5,6 +5,7 @@ import type { SceneFactory } from "@/engine/types";
 import { createAgents } from "./agents";
 import { createDrishti } from "./drishti";
 import { createIntro } from "./intro";
+import { createUpsosh } from "./upsosh";
 import { createVantage } from "./vantage";
 import { createVesper } from "./vesper";
 
@@ -21,6 +22,7 @@ const registry: readonly (SceneEntry & { key: ChapterId })[] = [
   entry("vantage", createVantage, "glitch"),
   entry("vesper", createVesper, "ripple"),
   entry("agents", createAgents, "pixel"),
+  entry("upsosh", createUpsosh, "iris"),
 ];
 
 export const sceneEntries: readonly SceneEntry[] = registry;
