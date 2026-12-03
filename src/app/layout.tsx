@@ -9,6 +9,8 @@ const serif = Instrument_Serif({
   weight: "400",
   style: ["normal", "italic"],
   display: "swap",
+  // legacy stacks fall through to system fonts for glyphs these lack (→, ▲); no adjusted Arial in between
+  adjustFontFallback: false,
 });
 
 const sans = Inter_Tight({
@@ -16,6 +18,8 @@ const sans = Inter_Tight({
   subsets: ["latin", "latin-ext"],
   weight: ["300", "400", "500"],
   display: "swap",
+  // legacy stacks fall through to system fonts for glyphs these lack (→, ▲); no adjusted Arial in between
+  adjustFontFallback: false,
 });
 
 const mono = JetBrains_Mono({
@@ -23,6 +27,8 @@ const mono = JetBrains_Mono({
   subsets: ["latin", "latin-ext"],
   weight: ["400", "500"],
   display: "swap",
+  // legacy stacks fall through to system fonts for glyphs these lack (→, ▲); no adjusted Arial in between
+  adjustFontFallback: false,
 });
 
 export const metadata: Metadata = {
