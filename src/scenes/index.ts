@@ -9,6 +9,7 @@ import { createIntro } from "./intro";
 import { createUpsosh } from "./upsosh";
 import { createVantage } from "./vantage";
 import { createVesper } from "./vesper";
+import { createWall } from "./wall";
 
 function entry(key: ChapterId, create: SceneFactory, enter: TransitionName | null): SceneEntry & { key: ChapterId } {
   const chapter = chapters.find((c) => c.id === key);
@@ -25,6 +26,7 @@ const registry: readonly (SceneEntry & { key: ChapterId })[] = [
   entry("agents", createAgents, "pixel"),
   entry("upsosh", createUpsosh, "iris"),
   entry("experience", createExperience, "slide"),
+  entry("wall", createWall, "scan"),
 ];
 
 export const sceneEntries: readonly SceneEntry[] = registry;
