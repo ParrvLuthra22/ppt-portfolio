@@ -31,6 +31,8 @@ export interface DeckDebug {
   step(dt: number): void;
   readonly state: { cur: number; trans: boolean; beat: number; bt: number; t: number };
   readonly stats: { renderersCreated: number; renderersAlive: number };
+  /** Scene keys and beats, so tools can visit every beat. */
+  readonly scenes: readonly { key: string; beats: readonly { dur: number; hold: number }[] }[];
 }
 
 declare global {
@@ -92,6 +94,8 @@ export function createEngine(canvas: HTMLCanvasElement, entries: readonly SceneE
       },
     };
   };
+  // fonts resolve before scenes are built, so a scene can preload faces in its factory
+  resolveFonts();
   const scenes: Scene[] = entries.map((e) => e.create(makeContext()));
 
   const refreshUI = () =>
@@ -225,6 +229,7 @@ export function createEngine(canvas: HTMLCanvasElement, entries: readonly SceneE
     get state() {
       return { cur: deck.cur, trans: !!deck.trans, ...deck.st[deck.cur] };
     },
+    scenes: scenes.map((s) => ({ key: s.key, beats: s.beats })),
     get stats() {
       return { renderersCreated: rendererStats.created, renderersAlive: rendererStats.alive };
     },
@@ -235,7 +240,6 @@ export function createEngine(canvas: HTMLCanvasElement, entries: readonly SceneE
   let disposed = false;
   let stopLoop: (() => void) | null = null;
   let fadeTimer = 0;
-  resolveFonts();
   loadFonts().then(() => {
     if (disposed) return;
     refreshUI();
