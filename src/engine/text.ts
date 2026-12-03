@@ -21,7 +21,15 @@ export const FONT = {
 
 export function resolveFonts(): void {
   const cs = getComputedStyle(document.documentElement);
-  const read = (name: string) => cs.getPropertyValue(name).trim();
+  // Drop next/font's metric-adjusted "... Fallback" family: glyphs missing from the
+  // web font (▲, →) must fall through to the same fonts legacy used, at their own size.
+  const read = (name: string) =>
+    cs
+      .getPropertyValue(name)
+      .split(",")
+      .map((f) => f.trim())
+      .filter((f) => f && !/fallback/i.test(f))
+      .join(", ");
   const serif = read("--font-serif");
   const sans = read("--font-sans");
   const mono = read("--font-mono");
