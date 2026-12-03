@@ -5,6 +5,7 @@ import type { SceneFactory } from "@/engine/types";
 import { createDrishti } from "./drishti";
 import { createIntro } from "./intro";
 import { createVantage } from "./vantage";
+import { createVesper } from "./vesper";
 
 function entry(key: ChapterId, create: SceneFactory, enter: TransitionName | null): SceneEntry & { key: ChapterId } {
   const chapter = chapters.find((c) => c.id === key);
@@ -17,6 +18,7 @@ const registry: readonly (SceneEntry & { key: ChapterId })[] = [
   entry("intro", createIntro, null),
   entry("drishti", createDrishti, "scan"),
   entry("vantage", createVantage, "glitch"),
+  entry("vesper", createVesper, "ripple"),
 ];
 
 export const sceneEntries: readonly SceneEntry[] = registry;
