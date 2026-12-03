@@ -10,6 +10,8 @@ export const ui = {
   hintTouchPortrait: "Tap to skip ahead · Turn your phone sideways for the full view",
   paused: "Paused · Space to play",
   replay: "Watch again",
+  /** Tag drawn next to illustrative values (CLAUDE.md: Facts). Not in legacy. */
+  demoLabel: "DEMO",
   webglError: {
     title: "This needs WebGL 2.",
     body: "Open it in a recent Chrome, Safari or Firefox on a laptop.",
