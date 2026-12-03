@@ -45,3 +45,6 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# parity screenshots (regenerate with pnpm qa:parity)
+/qa/parity/*.png
