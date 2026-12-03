@@ -1,0 +1,13 @@
+#!/bin/sh
+# Rejects commit messages that carry AI attribution trailers or markers.
+msg_file="$1"
+
+if grep -qiE 'co-authored-by|claude-session|generated with claude|noreply@anthropic\.com' "$msg_file"; then
+  echo "commit-msg: rejected." >&2
+  echo "  The message contains AI attribution (Co-Authored-By, Claude-Session," >&2
+  echo "  'Generated with Claude' or noreply@anthropic.com)." >&2
+  echo "  Commits are authored by the configured git user only. See CLAUDE.md." >&2
+  exit 1
+fi
+
+exit 0

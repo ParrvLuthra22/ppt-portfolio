@@ -1,0 +1,23 @@
+:root {
+  --bone: #efe9df;
+  --dim: rgba(239, 233, 223, 0.62);
+  --faint: rgba(239, 233, 223, 0.38);
+  --red: #ff4a2e;
+  --bg: #050506;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--bone);
+  font: 14px/1.4 var(--font-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}

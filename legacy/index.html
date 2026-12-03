@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parrv Luthra — Work</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, cinematic, sure of itself. Few words, big pictures.
+   IDEA: a night-time screening of the work; each project is a world you walk into.
+   PICTURE: full-screen real-time 3D (three.js), one scene per project, text drawn into the frame.
+   COLOUR and TYPE: near-black, bone white, one vermilion reserved for live signals; Instrument Serif + Inter Tight, mono only on camera HUDs.
+   LAYOUT: one 16:9 stage centred in the window; text left or in a right-hand column, never over the subject. */
+:root{--bone:#efe9df;--dim:rgba(239,233,223,.5);--red:#ff4a2e}
+html,body{margin:0;height:100%;background:#050506;overflow:hidden;color:var(--bone);font:14px/1.4 "Inter Tight",system-ui,sans-serif}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer;touch-action:manipulation}
+#load{position:fixed;inset:0;display:grid;place-content:center;gap:18px;background:#050506;transition:opacity .9s;z-index:5}
+#load p{margin:0;font:400 28px/1 "Instrument Serif",Georgia,serif;letter-spacing:.01em;text-align:center}
+#load div{width:180px;height:1px;background:rgba(239,233,223,.15);overflow:hidden}
+#load i{display:block;height:100%;width:40%;background:var(--bone);animation:ld 1.2s ease-in-out infinite}
+@keyframes ld{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+#bar{position:fixed;left:max(16px,2vw);right:max(16px,2vw);bottom:max(6px,1.6vw - 8px);display:flex;gap:6px;z-index:2}
+#bar button{flex:1;height:18px;padding:0;margin:0;border:0;background:none;cursor:pointer;position:relative;display:flex;align-items:center}
+#bar button i{display:block;width:100%;height:2px;background:rgba(239,233,223,.16);position:relative;overflow:hidden;border-radius:1px;transition:height .2s}
+#bar button:hover i,#bar button:focus-visible i{height:4px}
+#bar button:focus-visible{outline:none}
+#bar b{position:absolute;inset:0;background:rgba(239,233,223,.85);transform-origin:0 50%;transform:scaleX(0)}
+#bar button::after{content:attr(data-t);position:absolute;left:0;bottom:20px;white-space:nowrap;font:500 12px "Inter Tight",sans-serif;color:var(--bone);background:rgba(8,8,10,.85);padding:5px 9px;border-radius:6px;opacity:0;transform:translateY(4px);transition:opacity .2s,transform .2s;pointer-events:none}
+#bar button:hover::after,#bar button:focus-visible::after{opacity:1;transform:none}
+#bar button:last-child::after{left:auto;right:0}
+#hint{position:fixed;right:max(16px,2vw);bottom:calc(max(14px,1.6vw) + 16px);z-index:2;color:var(--dim);font-size:12px;letter-spacing:.01em;transition:opacity .8s;pointer-events:none}
+#paused{position:fixed;left:max(16px,2vw);bottom:calc(max(14px,1.6vw) + 12px);z-index:2;color:var(--dim);font-size:12px;opacity:0;transition:opacity .4s;pointer-events:none}
+#notes{position:fixed;left:0;right:0;bottom:0;padding:18px max(24px,3vw) 34px;background:rgba(8,8,10,.92);font-size:17px;line-height:1.5;display:none;z-index:3;white-space:pre-line;max-height:40vh;overflow:auto}
+#notes small{display:block;color:var(--dim);font-size:12px;margin-top:6px}
+#links a{position:fixed;z-index:4;display:none;color:transparent;cursor:pointer;border-bottom:1px solid transparent;overflow:hidden;white-space:nowrap}
+#links a:hover,#links a:focus-visible{border-bottom-color:rgba(239,233,223,.6);outline:none}
+#replay{position:fixed;z-index:4;right:max(16px,2vw);bottom:calc(max(14px,1.6vw) + 30px);display:none;background:none;border:1px solid rgba(239,233,223,.3);color:var(--bone);font:500 13px "Inter Tight",sans-serif;padding:10px 16px;border-radius:999px;cursor:pointer;min-height:40px}
+#replay:hover,#replay:focus-visible{border-color:var(--bone);outline:none}
+#err{position:fixed;inset:0;display:none;place-content:center;text-align:center;padding:24px;z-index:6;background:#050506;font:400 26px/1.3 "Instrument Serif",serif}
+@media (orientation:portrait) and (max-width:700px){#hint{left:max(16px,2vw);text-align:right}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="gl" aria-label="Portfolio presentation by Parrv Luthra. Click or press the right arrow to advance."></canvas>
+<div id="load"><p>Parrv Luthra</p><div><i></i></div></div>
+<div id="bar"></div>
+<div id="hint">Click or → to skip ahead · Space to pause · the bar below jumps to any project</div>
+<div id="paused">Paused · Space to play</div>
+<div id="notes"></div>
+<div id="links"></div>
+<button id="replay" type="button">Watch again</button>
+<div id="err">This needs WebGL 2.<br><span style="font-size:18px;color:rgba(239,233,223,.6)">Open it in a recent Chrome, Safari or Firefox on a laptop.</span></div>
+
+<script type="module">
+import * as THREE from 'three';
+{
+const $=s=>document.querySelector(s);
+const canvas=$('#gl');
+let R;
+try{ R=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'}); }
+catch(e){ $('#err').style.display='grid'; $('#load').style.display='none'; throw e; }
+R.autoClear=false;
+
+/* ---------- small maths ---------- */
+const clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const io3=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const out3=t=>1-Math.pow(1-t,3);
+const lin=t=>t;
+const mulberry=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const fract=x=>x-Math.floor(x);
+
+/* ---------- sizing: one 1920x1080 stage, centred ---------- */
+let cssW=1,cssH=1,DPR=1,W=1,H=1,dprCap=1.5,ema=1/60,slowFor=0;
+const stage={s:1,ox:0,oy:0};
+const SERIF='"Instrument Serif", Georgia, serif', SANS='"Inter Tight", system-ui, sans-serif', MONO='"JetBrains Mono", ui-monospace, monospace';
+const BONE='#efe9df', DIM='rgba(239,233,223,.62)', FAINT='rgba(239,233,223,.38)', RED='#ff4a2e';
+
+/* ---------- GL plumbing ---------- */
+const mkRT=(w,h,o={})=>new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,depthBuffer:!!o.depth,samples:o.samples||0,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
+const tri=new THREE.BufferGeometry();
+tri.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,3,-1,0,-1,3,0]),3));
+const ortho=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+const FSV=`precision highp float; in vec3 position; out vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;
+const NOISE=`
+float h12(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
+float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h12(i),h12(i+vec2(1,0)),f.x),mix(h12(i+vec2(0,1)),h12(i+1.),f.x),f.y); }
+float fbm(vec2 p){ float a=.5,v=0.; for(int i=0;i<5;i++){ v+=a*vn(p); p=p*2.03+vec2(1.7,9.2); a*=.5; } return v; }
+`;
+function pass(frag,uniforms={},opts={}){
+  const u={}; for(const k in uniforms) u[k]={value:uniforms[k]};
+  const mat=new THREE.RawShaderMaterial({glslVersion:THREE.GLSL3,vertexShader:FSV,
+    fragmentShader:'precision highp float;\nin vec2 vUv; out vec4 o;\n'+NOISE+frag,uniforms:u,depthTest:false,depthWrite:false,...opts});
+  const mesh=new THREE.Mesh(tri,mat); mesh.frustumCulled=false;
+  const sc=new THREE.Scene(); sc.add(mesh);
+  return {u:mat.uniforms,mat,scene:sc,render(target,clear=true){ R.setRenderTarget(target); if(clear) R.clear(); R.render(sc,ortho); }};
+}
+function raw(vs,fs,uniforms={},opts={}){
+  return new THREE.RawShaderMaterial({glslVersion:THREE.GLSL3,vertexShader:'precision highp float;\n'+vs,
+    fragmentShader:'precision highp float;\nout vec4 o;\n'+NOISE+fs,uniforms,...opts});
+}
+
+let hdr=[],ldr=[],bA,bB,bC;
+function buildTargets(){
+  [...hdr,...ldr,bA,bB,bC].forEach(t=>t&&t.dispose());
+  hdr=[0,1].map(()=>mkRT(W,H,{depth:true,samples:4}));
+  ldr=[0,1].map(()=>mkRT(W,H));
+  bA=mkRT(W>>1,H>>1); bB=mkRT(W>>2,H>>2); bC=mkRT(W>>2,H>>2);
+}
+
+/* bloom + grade */
+const bright=pass(`uniform sampler2D tA; uniform float uThr; void main(){ vec3 c=texture(tA,vUv).rgb; if(any(isnan(c))||any(isinf(c))) c=vec3(0.); c=clamp(c,0.,64.); float l=max(c.r,max(c.g,c.b)); o=vec4(c*smoothstep(uThr,uThr+.9,l),1.); }`,{tA:null,uThr:.85});
+const blur=pass(`uniform sampler2D tA; uniform vec2 uD; void main(){ vec3 s=texture(tA,vUv).rgb*.227027; s+=(texture(tA,vUv+uD*1.3846).rgb+texture(tA,vUv-uD*1.3846).rgb)*.316216; s+=(texture(tA,vUv+uD*3.2308).rgb+texture(tA,vUv-uD*3.2308).rgb)*.070270; o=vec4(s,1.); }`,{tA:null,uD:new THREE.Vector2()});
+const post=pass(`uniform sampler2D tC,tB,tT; uniform float uExp,uBloom,uVig,uGrain,uTime; uniform vec2 uRes;
+ vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+ void main(){ vec3 c=texture(tC,vUv).rgb*uExp+texture(tB,vUv).rgb*uBloom; if(any(isnan(c))) c=vec3(0.); c=aces(max(c,0.)); c=pow(c,vec3(1./2.2));
+  vec2 q=(vUv-.5)*vec2(uRes.x/uRes.y,1.); c*=1.-uVig*smoothstep(.35,1.25,length(q));
+  c+=(h12(gl_FragCoord.xy+fract(uTime*7.)*517.)-.5)*uGrain;
+  vec4 t=texture(tT,vUv); c=mix(c,t.rgb,t.a); o=vec4(c,1.); }`,{tC:null,tB:null,tT:null,uExp:1,uBloom:.5,uVig:.35,uGrain:.03,uTime:0,uRes:new THREE.Vector2(1,1)});
+function bloom(src,amt){
+  bright.u.tA.value=src.texture; bright.render(bA);
+  blur.u.tA.value=bA.texture; blur.u.uD.value.set(2/bB.width,0); blur.render(bB);
+  blur.u.tA.value=bB.texture; blur.u.uD.value.set(0,2/bB.height); blur.render(bC);
+  blur.u.tA.value=bC.texture; blur.u.uD.value.set(4/bB.width,0); blur.render(bB);
+  blur.u.tA.value=bB.texture; blur.u.uD.value.set(0,4/bB.height); blur.render(bC);
+}
+
+/* text layers: one 2D canvas per slot, drawn into the frame so transitions carry it */
+class Layer{
+  constructor(){ this.c=document.createElement('canvas'); this.g=this.c.getContext('2d'); this.tex=new THREE.CanvasTexture(this.c); this.tex.generateMipmaps=false; this.tex.minFilter=THREE.LinearFilter; }
+  begin(){ if(this.c.width!==W||this.c.height!==H){ this.c.width=W; this.c.height=H; this.tex.dispose(); }
+    const g=this.g; g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,W,H); g.setTransform(stage.s*DPR,0,0,stage.s*DPR,stage.ox*DPR,stage.oy*DPR); return g; }
+}
+const layers=[new Layer(),new Layer()];
+
+/* ---------- canvas text helpers (all in 1920x1080 stage units) ---------- */
+function font(g,o){ g.font=`${o.italic?'italic ':''}${o.weight||400} ${o.size}px ${o.family||SANS}`; if('letterSpacing' in g) g.letterSpacing=(o.ls||0)+'px'; g.textBaseline='alphabetic'; }
+function words(g,str,x,y,o,k){
+  if(k<=0) return 0; font(g,o); g.fillStyle=o.color||BONE;
+  const ws=str.split(' '), sp=g.measureText(' ').width, wd=ws.map(w=>g.measureText(w).width);
+  const total=wd.reduce((a,b)=>a+b,0)+sp*(ws.length-1);
+  let cx=o.align==='center'?x-total/2:o.align==='right'?x-total:x;
+  const n=ws.length, st=n>1?(o.stagger??.45):0, rise=o.rise??o.size*.3;
+  for(let i=0;i<n;i++){ const a=n>1?i/(n-1)*st:0; const kk=out3(clamp((k-a)/(1-st))); g.globalAlpha=kk*(o.alpha??1); g.fillText(ws[i],cx,y+(1-kk)*rise); cx+=wd[i]+sp; }
+  g.globalAlpha=1; return total;
+}
+function wrap(g,str,maxW,o){ font(g,o); const out=[]; let line='';
+  for(const w of str.split(' ')){ const t=line?line+' '+w:w; if(g.measureText(t).width>maxW&&line){ out.push(line); line=w; } else line=t; }
+  if(line) out.push(line); return out; }
+function para(g,str,x,y,maxW,o,k){ const ls=wrap(g,str,maxW,o), lh=o.size*(o.lh||1.42);
+  ls.forEach((l,i)=>words(g,l,x,y+i*lh,{...o,stagger:.3},clamp(k*(1+.35*(ls.length-1))-i*.35))); return ls.length*lh; }
+function scrim(g,side,a){ if(a<=0) return; g.save(); g.setTransform(1,0,0,1,0,0);
+  let gr; if(side==='left'){ gr=g.createLinearGradient(0,0,W*.62,0); } else if(side==='right'){ gr=g.createLinearGradient(W,0,W*.38,0); } else { gr=g.createLinearGradient(0,H,0,H*.45); }
+  gr.addColorStop(0,`rgba(3,3,4,${.78*a})`); gr.addColorStop(1,'rgba(3,3,4,0)'); g.fillStyle=gr; g.fillRect(0,0,W,H); g.restore(); }
+const fitFov=f=>{ const a=cssW/cssH; return a>=16/9?f:2*Math.atan(Math.tan(f*Math.PI/360)*(16/9)/a)*180/Math.PI; };
+const toStage=(px,py)=>[(px-stage.ox)/stage.s,(py-stage.oy)/stage.s];
+const tmpV=new THREE.Vector3();
+function project(cam,world){ tmpV.copy(world).project(cam); return toStage((tmpV.x+1)/2*cssW,(1-tmpV.y)/2*cssH); }
+
+/* =====================================================================
+   SCENE 1 — the name, over a night sea
+   ===================================================================== */
+function sceneIntro(){
+  const cam=new THREE.PerspectiveCamera(32,1,.1,200);
+  const sea=pass(`uniform mat4 uInv; uniform vec3 uC,uMoon; uniform float uT;
+  vec3 sky(vec3 d){ float h=d.y; float m=max(dot(d,uMoon),0.);
+    vec3 c=mix(vec3(.020,.024,.034),vec3(.004,.005,.009),smoothstep(0.,.45,h));
+    c+=vec3(.030,.035,.048)*exp(-abs(h)*22.)+vec3(.05,.055,.065)*exp(-abs(h)*160.);
+    c+=vec3(.92,.94,1.)*(smoothstep(.99994,.99997,m)*14.+pow(m,900.)*.5+pow(m,60.)*.07+pow(m,8.)*.02);
+    if(h>0.){ vec2 q=d.xz/(h+.06); float n=fbm(q*vec2(.28,1.1)+vec2(uT*.012,0.)); float cl=smoothstep(.46,.78,n)*smoothstep(.0,.05,h)*smoothstep(.32,.08,h);
+      vec3 lc=vec3(.012,.014,.018)+vec3(.30,.32,.36)*pow(m,30.); c=mix(c,lc,cl*.7); }
+    if(h>.015){ vec2 sp=d.xz/(h+.35)*260.; vec2 id=floor(sp); float r=h12(id); vec2 f=fract(sp)-.5-(vec2(h12(id+3.),h12(id+7.))-.5)*.6;
+      c+=vec3(.75,.82,1.)*smoothstep(.09,.0,length(f))*step(.988,r)*(.45+.55*sin(uT*1.7+r*80.))*smoothstep(.015,.25,h)*.9; }
+    return c; }
+  vec3 nrm(vec2 p,float t,float dist){ vec2 g=vec2(0.);
+    for(int i=0;i<7;i++){ float fi=float(i); float an=fi*1.71+.4; vec2 dir=normalize(vec2(cos(an),sin(an)*.55+.55)); float k=.32*pow(1.58,fi); float a=.13/pow(1.72,fi); float ph=dot(dir,p)*k+t*sqrt(9.8*k)*.5+fi*2.7; g+=dir*k*a*cos(ph); }
+    float df=exp(-dist*.05); float e=.04; vec2 pp=p*1.5+vec2(t*.12,t*.05); float n0=fbm(pp);
+    g+=vec2(fbm(pp+vec2(e,0.))-n0,fbm(pp+vec2(0.,e))-n0)/e*.05*df;
+    return normalize(vec3(-g.x,1.,-g.y)); }
+  void main(){ vec4 f=uInv*vec4(vUv*2.-1.,1.,1.); vec3 d=normalize(f.xyz/f.w-uC); vec3 c;
+    if(d.y>-.0004){ c=sky(d); }
+    else { float t=-uC.y/d.y; vec3 p=uC+d*t; vec3 n=nrm(p.xz,uT,t); n=normalize(mix(n,vec3(0,1,0),smoothstep(25.,120.,t)*.55));
+      vec3 r=reflect(d,n); r.y=abs(r.y)+.002; float fr=.02+.98*pow(1.-max(dot(-d,n),0.),5.);
+      c=mix(vec3(.0012,.0022,.0040),sky(r),fr);
+      float gl=pow(max(dot(r,uMoon),0.),2600.); c+=vec3(.9,.95,1.)*gl*28.*fr*(.4+1.4*vn(p.xz*vec2(9.,3.)+uT*.7));
+      c=mix(c,sky(normalize(vec3(d.x,.001,d.z))),1.-exp(-t*.010)); }
+    o=vec4(c,1.); }`,{uInv:new THREE.Matrix4(),uC:new THREE.Vector3(),uMoon:new THREE.Vector3(.42,.045,-1).normalize(),uT:0});
+  const look=new THREE.Vector3();
+  return {
+    exp:1.05,bloom:.32,
+    beats:[{dur:3.4,hold:2.6},{dur:2.2,hold:3.4}],
+    notes:['Parrv Luthra. Third-year B.Tech in AI, co-founder and CTO of upSosh.\nThe deck plays on its own; everything you see is rendered live in the browser.','What follows is the work, running, not screenshots of it.'],
+    update(S){
+      cam.aspect=cssW/cssH; cam.fov=fitFov(32);
+      const rise=S.k(1,0,2.2,io3);
+      cam.position.set(S.mouse.x*.25,1.35+rise*.35+S.mouse.y*.08,-S.t*.35);
+      look.set(S.mouse.x*.6,1.05+rise*.55,cam.position.z-12);
+      cam.lookAt(look); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+      sea.u.uInv.value.copy(cam.projectionMatrix).multiply(cam.matrixWorldInverse).invert();
+      sea.u.uC.value.copy(cam.position); sea.u.uT.value=S.t;
+    },
+    render(rt){ sea.render(rt,false); },
+    text(g,S){
+      const a0=S.k(0,.5,2.4,lin), a1=S.k(0,1.5,3.2,lin);
+      scrim(g,'left',Math.max(a0,S.k(1,0,1))*.7);
+      words(g,'Parrv Luthra',140,370,{family:SERIF,size:176,ls:-2,stagger:.35},a0);
+      words(g,'Applied AI engineer. I build systems that see, reason and act.',146,452,{size:36,weight:300,color:DIM,stagger:.5},a1);
+      const b=S.k(1,.2,1.8,lin);
+      words(g,'What follows is the work, running live. Not screenshots of it.',146,560,{family:SERIF,italic:true,size:44,stagger:.5},b);
+      words(g,'B.Tech in AI, Newton School of Technology  ·  Co-founder and CTO, upSosh  ·  Delhi NCR',146,960,{size:22,color:FAINT,stagger:.3,ls:.2},S.k(1,.8,2.2,lin));
+    }
+  };
+}
+
+/* =====================================================================
+   SCENE 2 — Drishti: a wall of CCTV feeds that understands what it sees
+   ===================================================================== */
+function sceneDrishti(){
+  const scene=new THREE.Scene(); scene.background=new THREE.Color(0x020203);
+  const cam=new THREE.PerspectiveCamera(35,1,.05,80);
+  const COLS=5,ROWS=3,MW=1.6,MH=.9,RAD=8,STEP=.215,FOC=1*COLS+3,A=MW/MH;
+  const wall=new THREE.Group(), mirror=new THREE.Group(); mirror.scale.y=-1; scene.add(wall,mirror);
+  const feedVS=`in vec3 position; in vec2 uv; uniform mat4 modelViewMatrix,projectionMatrix; out vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
+  const feedFS=`in vec2 vU; uniform float uT,uSeed,uDim,uBox,uOn,uFA,uNight; uniform vec3 uP[12]; uniform vec4 uFB;
+  const float A=${A.toFixed(5)};
+  float cbox(vec2 q,vec2 c,vec2 hs,float w,float px,float full){ vec2 a=abs(q-c); vec2 d=a-hs; float dd=max(d.x,d.y); float line=smoothstep(w+px,w*.3,abs(dd)); float m=max(full,step(hs.x*.55,a.x)*step(hs.y*.55,a.y)); return line*m; }
+  void main(){ vec2 u=vU; vec2 q=vec2(u.x*A,u.y); float px=max(fwidth(q.y),1e-5); float sd=uSeed;
+    float tile=.06+.04*h12(vec2(sd,1.)); vec2 gq=q/tile; vec2 gf=abs(fract(gq+vec2(h12(vec2(sd,2.)),0.))-.5); float grid=smoothstep(.5-px/tile*1.5,.5,max(gf.x,gf.y));
+    float n=fbm(q*5.+sd*13.);
+    vec3 c=vec3(.075+.06*n)*(1.-.30*grid);
+    for(int i=0;i<3;i++){ vec2 lp=vec2(h12(vec2(sd,float(i)*3.+5.))*A,h12(vec2(sd*1.7,float(i)+9.))); vec2 dl=q-lp; c+=vec3(.13)*exp(-dot(dl,dl)*(6.+uNight*10.)); }
+    c*=mix(1.,.55,uNight);
+    float curb=abs(q.y-(.18+.6*h12(vec2(sd,77.))))-.015; c=mix(c,c*1.5,smoothstep(px,-px,curb)*.6);
+    for(int i=0;i<4;i++){ vec2 bp=vec2(h12(vec2(sd,float(i)+20.))*A,h12(vec2(sd,float(i)+30.))); vec2 bs=vec2(.05+.07*h12(vec2(sd,float(i)+40.)),.025+.03*h12(vec2(sd,float(i)+50.)));
+      vec2 dd=abs(q-bp)-bs; float r=max(dd.x,dd.y); c*=1.-.45*smoothstep(.03,.0,max(abs(q.x-bp.x+.012)-bs.x,abs(q.y-bp.y+.018)-bs.y)); c=mix(c,vec3(.07)+.05*vn(q*90.),smoothstep(px,-px,r)); }
+    for(int i=0;i<12;i++){ vec3 P=uP[i]; if(P.z<-.5) continue; vec2 p=vec2(P.x*A,P.y);
+      vec2 sv=q-p-vec2(.018,-.026); c*=1.-.55*exp(-dot(sv,sv)*1500.);
+      float body=length((q-p)*vec2(1.,1.3))-.019; c=mix(c,vec3(.035+.09*h12(vec2(float(i),sd))),smoothstep(px,-px,body));
+      float head=length(q-p-vec2(.0,.004))-.0095; c=mix(c,vec3(.26),smoothstep(px,-px,head)); }
+    float l=dot(c,vec3(.3,.59,.11)); c=vec3(l)*vec3(.84,1.,.95);
+    vec3 bc=vec3(.62,.93,1.)*2.4;
+    for(int i=0;i<12;i++){ vec3 P=uP[i]; if(P.z<-.5) continue; vec2 p=vec2(P.x*A,P.y); float fade=smoothstep(.0,.05,min(P.x,1.-P.x))*smoothstep(.0,.07,min(P.y,1.-P.y));
+      float b=cbox(q,p+vec2(0.,.004),vec2(.032,.040),.0012,px,0.); vec3 col=P.z>.5?vec3(1.,.24,.12)*3.:bc; c=mix(c,col,b*uBox*fade*.9); }
+    if(uFA>0.){ float b=cbox(q,uFB.xy,uFB.zw,.0016,px,1.); vec2 a=abs(q-uFB.xy)-uFB.zw; float inside=step(max(a.x,a.y),0.); c=mix(c,c*vec3(1.6,.55,.45),inside*uFA*.5); c=mix(c,vec3(1.,.22,.10)*3.2,b*uFA); }
+    c*=.93+.07*sin(u.y*820.+uT*3.);
+    c+=(h12(u*vec2(1200.,700.)+floor(uT*24.)*31.7)-.5)*.025;
+    float rb=(fract(u.y+uT*.045+sd)-.5)*26.; c*=1.+.07*exp(-rb*rb);
+    float vg=smoothstep(1.05,.3,length((u-.5)*vec2(1.15,1.35))); c*=.5+.5*vg;
+    c*=uOn*uDim; o=vec4(c*.95,1.); }`;
+  const mons=[], rng=mulberry(7);
+  const bezelM=new THREE.MeshBasicMaterial({color:0x0a0b0d});
+  const bezelG=new THREE.BoxGeometry(MW+.06,MH+.06,.07), scrG=new THREE.PlaneGeometry(MW,MH);
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+    const i=r*COLS+c, a=(c-2)*STEP;
+    const u={uT:{value:0},uSeed:{value:i*3.17+1.3},uDim:{value:1},uBox:{value:0},uOn:{value:0},uFA:{value:0},uNight:{value:rng()<.3?1:0},
+      uP:{value:Array.from({length:12},()=>new THREE.Vector3(0,0,-1))},uFB:{value:new THREE.Vector4()}};
+    const mat=raw(feedVS,feedFS,u), matM=raw(feedVS,feedFS,{...u,uDim:{value:.22}},{side:THREE.DoubleSide});
+    const grp=new THREE.Group(); grp.position.set(RAD*Math.sin(a),.56+r*1.0,RAD*(1-Math.cos(a))); grp.rotation.y=-a;
+    const scr=new THREE.Mesh(scrG,mat); scr.position.z=.001; const bz=new THREE.Mesh(bezelG,bezelM); bz.position.z=-.036;
+    grp.add(scr,bz); wall.add(grp);
+    const gm=grp.clone(false); gm.add(new THREE.Mesh(scrG,matM)); mirror.add(gm);
+    const n=i===FOC?9:4+Math.floor(rng()*8);
+    const people=Array.from({length:12},(_,k)=>({x:rng(),y:.08+rng()*.84,vx:(rng()-.5)*.045,vy:(rng()-.5)*.03,on:k<n,id:10+Math.floor(rng()*89),cf:(.86+rng()*.13).toFixed(2)}));
+    mons.push({grp,u,a,people,delay:.15+rng()*1.1+Math.abs(c-2)*.12});
+  }
+  // the two people who will fight, on the focus feed
+  const fp=mons[FOC].people; Object.assign(fp[0],{x:.22,y:.32,vx:0,vy:0,id:7,cf:'0.94'}); Object.assign(fp[1],{x:.84,y:.70,vx:0,vy:0,id:12,cf:'0.91'});
+  // back wall glow and floor
+  const glow=new THREE.Mesh(new THREE.PlaneGeometry(14,6),raw(`in vec3 position; in vec2 uv; uniform mat4 modelViewMatrix,projectionMatrix; out vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    `in vec2 vU; uniform float uA; void main(){ vec2 p=(vU-vec2(.5,.45))*vec2(1.6,1.); float g=exp(-dot(p,p)*5.); o=vec4(vec3(.05,.07,.075)*g*uA,1.); }`,{uA:{value:0}},{blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));
+  glow.position.set(0,1.6,-.4); scene.add(glow);
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,40),raw(`in vec3 position; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; out vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+    `in vec3 vW; void main(){ float n=fbm(vW.xz*3.)*.5+vn(vW.xz*40.)*.5; float a=.80+.10*n; o=vec4(vec3(.004)*n,a); }`,{},{transparent:true,depthWrite:false}));
+  floor.rotation.x=-Math.PI/2; scene.add(floor);
+  wall.updateMatrixWorld(true);
+  const F=mons[FOC], fNorm=new THREE.Vector3(-Math.sin(F.a),0,Math.cos(F.a)), fRight=new THREE.Vector3(Math.cos(F.a),0,Math.sin(F.a));
+  const camPos=new THREE.Vector3(), camLook=new THREE.Vector3(), wPos=new THREE.Vector3(), wLook=new THREE.Vector3(), fPos=new THREE.Vector3(), fLook=new THREE.Vector3();
+  const local=new THREE.Vector3(), MEET={x:.55,y:.5};
+  let S0=null;
+  function personAt(m,k,t){ const p=m.people[k]; if(!p.on) return null; return {x:fract(p.x+p.vx*t),y:fract(p.y+p.vy*t)}; }
+  function feedToWorld(u,v,out){ local.set((u-.5)*MW,(v-.5)*MH,.002); return out.copy(local).applyMatrix4(F.grp.children[0].matrixWorld); }
+  const pos=[];
+  return {
+    exp:1.0,bloom:.5,
+    beats:[{dur:2.6,hold:2.4},{dur:2.6,hold:2.8},{dur:2.4,hold:3.6},{dur:1.8,hold:5}],
+    notes:['Drishti: situational awareness for ordinary CCTV. Every feed on this wall is being read by a model in real time.','YOLOv8n finds people, ByteTrack keeps each one’s ID from frame to frame.','The VideoMAE model I fine-tuned on RWF-2000 flags a fight as it starts: 88.74% F1. A LangGraph agent scores the risk and Claude Haiku writes the summary an operator reads.','Runs at about 15 FPS on an M3 MacBook. 76 tests, CI green, open source under MIT.'],
+    update(S){
+      S0=S; cam.aspect=cssW/cssH; cam.fov=fitFov(35);
+      const t=S.t;
+      for(let i=0;i<mons.length;i++){ const m=mons[i]; const on=clamp((t-m.delay)/.35); m.u.uOn.value=on*(.75+.25*Math.min(1,(t-m.delay)*3))*(1+.15*Math.sin(t*40+i)*(1-on));
+        m.u.uT.value=t; m.u.uBox.value=i===FOC?S.k(1,.9,1.8,lin):S.k(0,1.6,2.6,lin)*.75*(1-S.k(1,0,1.4,lin));
+        for(let k=0;k<12;k++){ const p=personAt(m,k,t), P=m.u.uP.value[k]; if(p) P.set(p.x,p.y,0); else P.set(0,0,-1); } }
+      // the scuffle
+      const ap=S.k(2,0,1.5,io3), jit=S.k(2,1.2,1.6,lin), al=S.k(2,1.4,1.75,lin);
+      const P=F.u.uP.value, wob=t*.5;
+      const a0={x:.22+.04*Math.sin(wob),y:.32+.03*Math.sin(wob*.7)}, a1={x:.84-.03*Math.sin(wob*.8),y:.70-.03*Math.cos(wob*.6)};
+      const j=.010*jit;
+      P[0].set(lerp(a0.x,MEET.x-.026,ap)+j*Math.sin(t*15.3),lerp(a0.y,MEET.y,ap)+j*Math.cos(t*12.1),al>0?1:0);
+      P[1].set(lerp(a1.x,MEET.x+.026,ap)+j*Math.sin(t*13.7+1),lerp(a1.y,MEET.y+.012,ap)+j*Math.cos(t*16.9),al>0?1:0);
+      F.u.uFA.value=al*(S.beat===2&&S.bt<2.6?(.65+.35*Math.sign(Math.sin(t*14))):1);
+      F.u.uFB.value.set(MEET.x*A,MEET.y+.012,.095,.072);
+      glow.material.uniforms.uA.value=clamp(t/1.5);
+      // camera: wide wall -> push into the focus feed, feed sits left, text on the right
+      const mx=S.mouse.x, my=S.mouse.y;
+      wPos.set(.35+mx*.35+Math.sin(t*.12)*.15,1.45+my*.12,9.4-S.k(0,0,2.6,out3)*.5); wLook.set(.15+mx*.2,1.45,0);
+      const dist=lerp(2.55,2.85,S.k(3,0,1.8,io3)), halfW=Math.tan(cam.fov*Math.PI/360)*dist*cam.aspect;
+      const center=F.grp.position;
+      fLook.copy(center).addScaledVector(fRight,.29*halfW); fPos.copy(fLook).addScaledVector(fNorm,dist);
+      fPos.x+=mx*.06; fPos.y+=my*.04;
+      const pk=S.k(1,0,2.6,io3);
+      for(let i=0;i<mons.length;i++) if(i!==FOC) mons[i].u.uDim.value=lerp(1,.14,pk);
+      camPos.lerpVectors(wPos,fPos,pk); camLook.lerpVectors(wLook,fLook,pk);
+      cam.position.copy(camPos); cam.lookAt(camLook); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    },
+    render(rt){ R.setRenderTarget(rt); R.render(scene,cam); },
+    text(g,S){
+      const t=S.t, inFeed=S.k(1,1.4,2.4,lin);
+      // beat 0: title over the floor
+      const t0=S.k(0,.6,2.2,lin)*(1-S.k(1,0,.8,lin));
+      scrim(g,'bottom',t0);
+      words(g,'Drishti',140,880,{family:SERIF,size:150,ls:-1},t0);
+      words(g,'Sanskrit for sight. Real-time situational awareness for CCTV.',146,952,{size:32,weight:300,color:DIM,stagger:.5},t0);
+      if(inFeed>0){
+        // HUD on the focused feed
+        const fc=v=>project(cam,feedToWorld(v[0],v[1],wPos));
+        const tl=fc([.02,.965]), tr=fc([.98,.965]);
+        font(g,{family:MONO,size:13,weight:500}); g.globalAlpha=inFeed;
+        g.fillStyle='rgba(205,240,255,.85)'; g.fillText('CAM 04  ·  PLAZA, NORTH GATE',tl[0],tl[1]+14);
+        const d=new Date(); const ts=`${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getFullYear()}  ${d.toTimeString().slice(0,8)}`;
+        g.textAlign='right'; g.fillText(ts,tr[0],tr[1]+14); g.textAlign='left';
+        if(Math.sin(t*5)>0){ g.fillStyle=RED; g.beginPath(); g.arc(tr[0]-g.measureText(ts).width-14,tr[1]+9,4,0,7); g.fill(); }
+        // ID tags
+        const P=F.u.uP.value, bx=F.u.uBox.value;
+        font(g,{family:MONO,size:11,weight:500});
+        for(let k=0;k<12;k++){ const p=P[k]; if(p.z<-.5||(p.z>.5&&F.u.uFA.value>.05)) continue; const fade=clamp(Math.min(p.x,1-p.x)/.05)*clamp(Math.min(p.y,.86-p.y)/.05);
+          const a=bx*fade*inFeed; if(a<=.02) continue; const s=project(cam,feedToWorld(p.x-.032/A,p.y+.004+.040,wPos));
+          const id=F.people[k].id, txt=`ID ${String(id).padStart(2,'0')}  ${F.people[k].cf}`; const w=g.measureText(txt).width;
+          g.globalAlpha=a*.92; g.fillStyle=p.z>.5?'rgba(255,74,46,.92)':'rgba(10,22,26,.75)'; g.fillRect(s[0]-1,s[1]-15,w+8,14);
+          g.fillStyle=p.z>.5?'#fff':'rgba(205,240,255,.95)'; g.fillText(txt,s[0]+3,s[1]-4); }
+        const fa=F.u.uFA.value;
+        if(fa>0){ const s=project(cam,feedToWorld(MEET.x-.095/A,MEET.y+.012+.072,wPos)); font(g,{family:MONO,size:13,weight:500});
+          const txt='VIOLENCE  0.91'; const w=g.measureText(txt).width; g.globalAlpha=fa; g.fillStyle=RED; g.fillRect(s[0]-1,s[1]-20,w+12,19); g.fillStyle='#fff'; g.fillText(txt,s[0]+5,s[1]-6);
+          const b=project(cam,feedToWorld(.5,.035,wPos)); const msg='ALERT  ·  fight detected  ·  risk: high  ·  operator notified'; const mw=g.measureText(msg).width;
+          g.fillStyle='rgba(255,74,46,.9)'; g.fillRect(b[0]-mw/2-12,b[1]-24,mw+24,24); g.fillStyle='#fff'; g.fillText(msg,b[0]-mw/2,b[1]-7); }
+        g.globalAlpha=1;
+      }
+      // right column
+      const X=1330, MAXW=500;
+      const c1=S.k(1,1.2,2.6,lin)*(1-S.k(2,0,.6,lin));
+      const c2=S.k(2,.4,2.0,lin)*(1-S.k(3,0,.6,lin));
+      const c3=S.k(3,.3,1.8,lin);
+      const head=Math.max(c1,c2,c3);
+      scrim(g,'right',inFeed);
+      words(g,'Drishti',X,300,{family:SERIF,size:84,ls:-1},head);
+      para(g,'YOLOv8n finds every person in frame. ByteTrack keeps each one’s identity from frame to frame, so the system knows who is where, and for how long.',X,380,MAXW,{size:25,weight:300,color:DIM},c1);
+      para(g,'A VideoMAE model I fine-tuned on RWF-2000 flags violence as it starts. A LangGraph agent scores the risk; Claude Haiku writes the alert.',X,380,MAXW,{size:25,weight:300,color:DIM},c2);
+      const num=(88.74*out3(S.k(2,1.0,2.4,lin))).toFixed(2)+'%';
+      words(g,num,X,640,{family:SERIF,size:120,ls:-2,rise:0},c2);
+      words(g,'F1 on fight detection',X+4,690,{size:22,color:FAINT},c2);
+      const rows=[['~15 FPS','live on an M3 MacBook'],['76 tests','CI green, ruff clean'],['6 phases','perception to dashboard'],['MIT','github.com/ParrvLuthra22/Drishti']];
+      rows.forEach((r,i)=>{ const kk=clamp(c3*1.6-i*.18); const y=400+i*112; words(g,r[0],X,y,{family:SERIF,size:58,ls:-.5,rise:12},kk); words(g,r[1],X+2,y+34,{size:21,color:FAINT,rise:8},kk); });
+    }
+  };
+}
+
+/* =====================================================================
+   SCENE 3 — 52 pillars: the body of work, and how to reach me
+   ===================================================================== */
+function sceneClose(){
+  const scene=new THREE.Scene(); scene.background=new THREE.Color(0x030304);
+  const cam=new THREE.PerspectiveCamera(30,1,.05,80);
+  const C=13,Rr=4,N=C*Rr,SP=.62, rng=mulberry(52);
+  const geo=new THREE.BoxGeometry(1,1,1); geo.translate(0,.5,0);
+  const ord=new Float32Array(N), hack=new Float32Array(N), seed=new Float32Array(N);
+  const hackIdx=new Set(); while(hackIdx.size<12) hackIdx.add(Math.floor(rng()*N));
+  const mats=[];
+  const vs=`in vec3 position,normal; in mat4 instanceMatrix; in float aOrd,aHack,aSeed; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; uniform float uHack;
+    out vec3 vN,vW,vL; out float vO,vH,vS; void main(){ vec3 p=position; p.y*=1.+.75*uHack*aHack; vec4 w=modelMatrix*instanceMatrix*vec4(p,1.); vW=w.xyz; vN=normal; vL=position; vO=aOrd; vH=aHack; vS=aSeed; gl_Position=projectionMatrix*viewMatrix*w; }`;
+  const fs=`in vec3 vN,vW,vL; in float vO,vH,vS; uniform float uT,uHack,uDim,uFade,uTime; uniform vec3 uCam;
+    void main(){ vec3 n=normalize(vN); float on=clamp((uT-vO*.86)/.12,0.,1.); vec3 bone=vec3(1.,.93,.84), red=vec3(1.,.26,.12); vec3 tint=mix(bone,red,vH*uHack);
+      vec3 L=normalize(vec3(-.6,.5,.62)); float dif=max(dot(n,L),0.);
+      vec3 c=vec3(.0032,.0035,.0042)*(.4+1.6*dif);
+      float yl=clamp(vL.y,0.,1.); float side=1.-step(.5,abs(n.y));
+      float ex=abs(n.x)>.5?abs(vL.z):abs(vL.x); float edge=smoothstep(.45,.5,ex)*side;
+      c+=tint*on*(.0015+.05*pow(yl,6.))*side;
+      c+=tint*edge*on*.55*(.08+.92*yl*yl);
+      float sx=(yl-(on*1.15-.08))*16.; float scan=exp(-sx*sx)*(1.-on*on)*side; c+=tint*scan*2.5;
+      if(n.y>.5) c+=tint*on*(1.6+1.4*vH*uHack)*(.85+.15*sin(uTime*2.+vS*40.));
+      float d=length(vW-uCam); c*=exp(-max(d-6.,0.)*.09); if(uDim<.5) c*=exp(-abs(vW.y)*2.4); c*=uDim*uFade; o=vec4(c,1.); }`;
+  const mk=(dim,mirror)=>{ const u={uT:{value:0},uHack:{value:0},uDim:{value:dim},uFade:{value:1},uTime:{value:0},uCam:{value:new THREE.Vector3()}}; const m=raw(vs,fs,u,mirror?{side:THREE.DoubleSide,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}:{}); mats.push(m); return m; };
+  const g2=geo.clone();
+  for(let i=0;i<N;i++){ const c=i%C,r=Math.floor(i/C); ord[i]=(c+r*.35+rng()*.6)/(C+2); hack[i]=hackIdx.has(i)?1:0; seed[i]=rng(); }
+  [geo,g2].forEach(g=>{ g.setAttribute('aOrd',new THREE.InstancedBufferAttribute(ord,1)); g.setAttribute('aHack',new THREE.InstancedBufferAttribute(hack,1)); g.setAttribute('aSeed',new THREE.InstancedBufferAttribute(seed,1)); });
+  const pil=new THREE.InstancedMesh(geo,mk(1,false),N), mir=new THREE.InstancedMesh(g2,mk(.18,true),N);
+  const m4=new THREE.Matrix4();
+  for(let i=0;i<N;i++){ const c=i%C,r=Math.floor(i/C); const h=.75+rng()*.7; m4.compose(new THREE.Vector3((c-(C-1)/2)*SP+(r%2)*.12,0,(r-(Rr-1)/2)*SP*1.25),new THREE.Quaternion(),new THREE.Vector3(.2,h,.2)); pil.setMatrixAt(i,m4); mir.setMatrixAt(i,m4); }
+  const mg=new THREE.Group(); mg.scale.y=-1; mg.add(mir); scene.add(mg,pil); pil.frustumCulled=mir.frustumCulled=false;
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(60,60),raw(`in vec3 position; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; out vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+    `in vec3 vW; uniform float uG; void main(){ vec2 g=abs(fract(vW.xz/.62*vec2(1.,.8)+.5)-.5); float px=fwidth(vW.x)*2.; float line=smoothstep(px,0.,min(g.x,g.y)*.62)*exp(-length(vW.xz)*.18); float n=vn(vW.xz*30.); o=vec4(vec3(.5,.48,.45)*line*.06*uG+vec3(.003)*n,.84); }`,{uG:{value:0}},{transparent:true,depthWrite:false}));
+  floor.rotation.x=-Math.PI/2; scene.add(floor);
+  const p0=new THREE.Vector3(),l0=new THREE.Vector3(),p1=new THREE.Vector3(),l1=new THREE.Vector3();
+  let ghBox=null;
+  return {
+    exp:1.15,bloom:.55,
+    beats:[{dur:3.4,hold:2.2},{dur:2.4,hold:3.2},{dur:2.8,hold:Infinity}],
+    notes:['Fifty-two projects built so far. Each pillar is one of them.','Twelve hackathons, top ten in every one, top five at Innowave, IIT Roorkee.','Sirf kaam hai: only the work matters. Email parrvcodes@gmail.com, or find me on LinkedIn and GitHub. Thank you.'],
+    update(S){
+      cam.aspect=cssW/cssH; const t=S.t;
+      const lightP=S.k(0,.3,3.2,lin), hk=S.k(1,.2,1.6,io3), up=S.k(2,0,2.8,io3);
+      for(const m of mats){ const u=m.uniforms; u.uT.value=lightP*1.02; u.uHack.value=hk; u.uTime.value=t; u.uFade.value=1; u.uCam.value.copy(cam.position); }
+      floor.material.uniforms.uG.value=clamp(lightP*2);
+      const orb=t*.035;
+      p0.set(-1.6+Math.sin(orb)*.5+S.mouse.x*.3,1.25+S.mouse.y*.1,8.6); l0.set(-3.9,1.15,0);
+      p1.set(S.mouse.x*.3,2.3+S.mouse.y*.1,13.5); l1.set(0,2.05,0);
+      cam.position.lerpVectors(p0,p1,up); const lk=l0.clone().lerp(l1,up); cam.lookAt(lk); cam.fov=fitFov(30); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    },
+    render(rt){ R.setRenderTarget(rt); R.render(scene,cam); },
+    text(g,S){
+      const a=S.k(0,.3,3.2,lin), b=S.k(1,.3,2.2,lin), c=S.k(2,.9,2.8,lin);
+      const out01=1-S.k(2,0,.8,lin);
+      scrim(g,'left',Math.max(a,b)*.65*out01);
+      const n=Math.round(52*out3(clamp(a*1.05)));
+      words(g,String(n),132,400,{family:SERIF,size:230,ls:-6,rise:0},clamp(a*4)*out01);
+      words(g,'projects built.',146,470,{size:40,weight:300,color:DIM},S.k(0,1.2,2.6,lin)*out01);
+      words(g,'12 hackathons.',140,640,{family:SERIF,size:96,ls:-1,color:'#ff6a50'},b*out01);
+      para(g,'Top ten in every one. Top five at Innowave, IIT Roorkee; finalist at Code Genesis.',146,700,640,{size:26,weight:300,color:DIM},S.k(1,.8,2.4,lin)*out01);
+      words(g,'Sirf kaam hai.',960,300,{family:SERIF,italic:true,size:156,ls:-2,align:'center',stagger:.3},c);
+      words(g,'Only the work matters.',960,364,{size:30,weight:300,color:DIM,align:'center'},S.k(2,1.4,2.8,lin));
+      const e=S.k(2,1.8,3.2,lin);
+      const items=[['parrvcodes@gmail.com','mailto:parrvcodes@gmail.com','Email parrvcodes@gmail.com'],['LinkedIn','https://www.linkedin.com/in/parrv-luthra-73372b322','LinkedIn profile'],['github.com/ParrvLuthra22','https://github.com/ParrvLuthra22','GitHub profile']];
+      font(g,{size:28,weight:500}); const SEP=64; const ws=items.map(it=>g.measureText(it[0]).width); let x=960-(ws.reduce((a,b)=>a+b,0)+SEP*(items.length-1))/2;
+      const boxes=[];
+      items.forEach((it,i)=>{ words(g,it[0],x,930,{size:28,weight:500,rise:6},clamp(e*1.4-i*.15)); boxes.push({x,y:900,w:ws[i],h:42,href:it[1],label:it[2]});
+        if(i<items.length-1) words(g,'·',x+ws[i]+SEP/2,930,{size:28,color:FAINT,align:'center',rise:6},e); x+=ws[i]+SEP; });
+      words(g,'Open to applied AI roles and remote internships  ·  Delhi NCR',960,980,{size:21,color:FAINT,align:'center',rise:6},e);
+      ghBox=e>.6?boxes:null;
+    },
+    link(){ return ghBox; }
+  };
+}
+
+/* ---------- shared 3D helpers for the later scenes ---------- */
+const VW=`in vec3 position; in vec2 uv; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; out vec3 vW; out vec2 vU; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vU=uv; gl_Position=projectionMatrix*viewMatrix*w; }`;
+const PV=`in vec3 position; in float aS,aA,aR; uniform mat4 modelViewMatrix,projectionMatrix; uniform float uScale,uSize; out float vA,vR; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv; gl_PointSize=clamp(uSize*aS*uScale/max(-mv.z,.05),1.,250.); vA=aA; vR=aR; }`;
+const PF=`in float vA,vR; uniform vec3 uCol; void main(){ vec2 d=gl_PointCoord-.5; float r=dot(d,d)*4.; float a=exp(-r*5.)*(1.-smoothstep(.75,1.,r)); vec3 col=mix(uCol,vec3(1.,.27,.11)*1.6,vR); o=vec4(col*a*vA,1.); }`;
+function points(n,size=.05,col=[1,.94,.86]){
+  const g=new THREE.BufferGeometry(); const pos=new Float32Array(n*3), s=new Float32Array(n).fill(1), a=new Float32Array(n).fill(1), r=new Float32Array(n);
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('aS',new THREE.BufferAttribute(s,1)); g.setAttribute('aA',new THREE.BufferAttribute(a,1)); g.setAttribute('aR',new THREE.BufferAttribute(r,1));
+  const m=raw(PV,PF,{uScale:{value:1},uSize:{value:size},uCol:{value:new THREE.Vector3(...col)}},{transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
+  const obj=new THREE.Points(g,m); obj.frustumCulled=false;
+  return {obj,pos,s,a,r,u:m.uniforms,
+    dirty(){ for(const k of ['position','aS','aA','aR']) g.attributes[k].needsUpdate=true; },
+    scale(cam){ m.uniforms.uScale.value=H/(2*Math.tan(cam.fov*Math.PI/360)); }};
+}
+function dust(n,box,seed,size=.03,bright=.5){
+  const p=points(n,size), rng=mulberry(seed);
+  for(let i=0;i<n;i++){ p.pos[i*3]=box[0]+rng()*(box[1]-box[0]); p.pos[i*3+1]=box[2]+rng()*(box[3]-box[2]); p.pos[i*3+2]=box[4]+rng()*(box[5]-box[4]); p.s[i]=.3+rng()*.9; p.a[i]=bright*(.15+rng()*.85); }
+  p.dirty(); return p;
+}
+const N3=`float h13(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h13(i),h13(i+vec3(1,0,0)),f.x),mix(h13(i+vec3(0,1,0)),h13(i+vec3(1,1,0)),f.x),f.y),mix(mix(h13(i+vec3(0,0,1)),h13(i+vec3(1,0,1)),f.x),mix(h13(i+vec3(0,1,1)),h13(i+1.),f.x),f.y),f.z); }
+`;
+// a reflected copy of a mesh/group under a floor plane at y=fy
+function mirrorOf(obj,fy){ const g=new THREE.Group(); g.scale.y=-1; g.position.y=2*fy; g.add(obj); return g; }
+// look point shifted so the subject sits off-centre (k>0 pushes the subject left on screen)
+function aimOffset(cam,pos,target,k,out){ const d=pos.distanceTo(target); const halfW=Math.tan(cam.fov*Math.PI/360)*d*cam.aspect;
+  const fwd=tmpV.copy(target).sub(pos).normalize(); const right=new THREE.Vector3(-fwd.z,0,fwd.x).normalize(); return out.copy(target).addScaledVector(right,k*halfW); }
+function rrect(g,x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.lineTo(x+w-r,y); g.quadraticCurveTo(x+w,y,x+w,y+r); g.lineTo(x+w,y+h-r); g.quadraticCurveTo(x+w,y+h,x+w-r,y+h); g.lineTo(x+r,y+h); g.quadraticCurveTo(x,y+h,x,y+h-r); g.lineTo(x,y+r); g.quadraticCurveTo(x,y,x+r,y); g.closePath(); }
+function eyebrow(g,str,x,y,k,col=FAINT,align){ words(g,str,x,y,{family:MONO,size:16,weight:500,ls:2.5,color:col,stagger:.2,rise:6,align},k); }
+function stack(g,rows,x,y,k,gap=112){ rows.forEach((r,i)=>{ const kk=clamp(k*1.6-i*.18); const yy=y+i*gap; words(g,r[0],x,yy,{family:SERIF,size:58,ls:-.5,rise:12},kk); words(g,r[1],x+2,yy+34,{size:21,color:FAINT,rise:8},kk); }); }
+
+/* =====================================================================
+   SCENE — Vantage: an agent run, laid out as a landscape of spans
+   ===================================================================== */
+function sceneVantage(){
+  const scene=new THREE.Scene(); scene.background=new THREE.Color(0x030304);
+  const cam=new THREE.PerspectiveCamera(32,1,.05,80);
+  const SX=.62, X0=-12*SX/2, ROWZ=.62, FLOOR=0;
+  const spans=[
+    {s:0,e:11.8,label:'agent.run',k:0},
+    {s:.25,e:1.6,label:'llm · plan',k:0},
+    {s:1.7,e:3.5,label:'tool · search_docs',k:0},
+    {s:3.6,e:5.1,label:'llm · read results',k:0},
+    {s:5.2,e:8.0,label:'tool · fetch_url',k:1},
+    {s:8.1,e:9.2,label:'tool · fetch_url · retry',k:0},
+    {s:9.3,e:11.8,label:'llm · answer',k:0}];
+  const N=spans.length, zOf=i=>(i-(N-1))*ROWZ;
+  const geo=new THREE.BoxGeometry(1,1,1); geo.translate(.5,.5,0);
+  const aStart=new Float32Array(N), aLen=new Float32Array(N), aK=new Float32Array(N);
+  spans.forEach((s,i)=>{ aStart[i]=s.s; aLen[i]=s.e-s.s; aK[i]=s.k; });
+  const vs=`in vec3 position,normal; in mat4 instanceMatrix; in float aStart,aLen,aK; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; uniform float uHead;
+    out vec3 vN,vL,vW; out float vK,vF; void main(){ float f=clamp((uHead-aStart)/aLen,0.,1.); vec3 p=position; p.x*=f; vec4 w=modelMatrix*instanceMatrix*vec4(p,1.); vW=w.xyz; vN=normal; vL=position; vK=aK; vF=f; gl_Position=projectionMatrix*viewMatrix*w; }`;
+  const fs=`in vec3 vN,vL,vW; in float vK,vF; uniform float uT,uDim,uFail,uFloor; uniform vec3 uCam;
+    void main(){ if(vF<=0.) discard; vec3 n=normalize(vN); vec3 bone=vec3(1.,.93,.84), red=vec3(1.,.27,.11); vec3 tint=mix(bone,red,vK*uFail);
+      float ax=abs(vL.x*2.-1.), ay=abs(vL.y*2.-1.), az=abs(vL.z*2.);
+      float e=abs(n.x)>.5?max(ay,az):abs(n.y)>.5?max(ax,az):max(ax,ay); float w=fwidth(e)*1.6; float edge=smoothstep(1.-w*2.2,1.-w*.4,e);
+      vec3 c=vec3(.004,.0042,.005);
+      c+=tint*edge*(.75+.5*vK*uFail*(.6+.4*sin(uT*9.)));
+      if(n.y>.5) c+=tint*(.05+.10*vK*uFail);
+      float head=1.-smoothstep(0.,.06,1.-vL.x); c+=tint*head*(1.-step(1.,vF))*1.5;
+      float d=length(vW-uCam); c*=exp(-max(d-5.,0.)*.08);
+      if(uDim<.5) c*=exp(-max(uFloor-vW.y,0.)*5.);
+      c*=uDim; o=vec4(c,1.); }`;
+  const mats=[]; const mk=(dim,m)=>{ const u={uHead:{value:0},uT:{value:0},uDim:{value:dim},uFail:{value:0},uFloor:{value:FLOOR},uCam:{value:new THREE.Vector3()}}; const mt=raw(vs,fs,u,m?{side:THREE.DoubleSide,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}:{}); mats.push(mt); return mt; };
+  const g2=geo.clone();
+  [geo,g2].forEach(g=>{ g.setAttribute('aStart',new THREE.InstancedBufferAttribute(aStart,1)); g.setAttribute('aLen',new THREE.InstancedBufferAttribute(aLen,1)); g.setAttribute('aK',new THREE.InstancedBufferAttribute(aK,1)); });
+  const bars=new THREE.InstancedMesh(geo,mk(1,false),N), mbars=new THREE.InstancedMesh(g2,mk(.22,true),N);
+  const m4=new THREE.Matrix4();
+  // instance matrix maps local x in [0,1] to [start, end] in world; the shader shortens it to the playhead
+  spans.forEach((s,i)=>{ m4.makeScale(SX*(s.e-s.s),.16,.32).setPosition(X0+s.s*SX,FLOOR,zOf(i)); bars.setMatrixAt(i,m4); mbars.setMatrixAt(i,m4); });
+  bars.frustumCulled=mbars.frustumCulled=false;
+  scene.add(bars, mirrorOf(mbars,FLOOR));
+  // floor: time ticks every second, faint lanes
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,30),raw(VW,`in vec3 vW; in vec2 vU; uniform float uG,uX0,uSX,uHead;
+    void main(){ float px=fwidth(vW.x)*1.5; float tx=(vW.x-uX0)/uSX; float tick=smoothstep(px/uSX,0.,abs(fract(tx+.5)-.5)*1.)*step(-.01,tx)*step(tx,12.01);
+      float lane=smoothstep(.02,0.,abs(fract(vW.z/.62+.5)-.5)*.62)*.25;
+      float near=exp(-length(vW.xz-vec2(0.,-1.8))*.22);
+      float hd=exp(-abs(vW.x-(uX0+uHead*uSX))*30.)*step(vW.z,.5)*step(-4.4,vW.z);
+      vec3 c=vec3(.6,.57,.53)*(tick*.10+lane*.05)*near*uG + vec3(1.,.95,.88)*hd*.5*uG + vec3(.0025)*vn(vW.xz*30.);
+      o=vec4(c,.86); }`,{uG:{value:0},uX0:{value:X0},uSX:{value:SX},uHead:{value:0}},{transparent:true,depthWrite:false}));
+  floor.rotation.x=-Math.PI/2; floor.position.y=FLOOR-.001; scene.add(floor);
+  // playhead sheet
+  const sheet=new THREE.Mesh(new THREE.PlaneGeometry(5.2,.9),raw(VW,`in vec2 vU; uniform float uA; void main(){ float y=vU.y; float a=(1.-y)*(1.-y)*.5+exp(-y*40.)*.8; a*=smoothstep(0.,.08,vU.x)*smoothstep(1.,.92,vU.x); o=vec4(vec3(1.,.95,.88)*a*uA*.55,1.); }`,{uA:{value:0}},{transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  sheet.rotation.y=Math.PI/2; sheet.position.set(0,FLOOR+.45,zOf(0)+(N-1)*ROWZ/2); scene.add(sheet);
+  const dp=dust(420,[-9,9,-.2,4,-9,2],77,.03,.35); scene.add(dp.obj);
+  const pos=new THREE.Vector3(), look=new THREE.Vector3(), aim=new THREE.Vector3(), P=[], L=[];
+  const shots=[ [[-2.6,3.0,6.6],[-1.5,0,-1.8]], [[-1.4,1.55,3.2],[ .55,0,zOf(4)]], [[ .6,2.0,4.4],[2.6,.1,-1.6]], [[-1.0,4.2,7.6],[.4,0,-1.9]] ];
+  shots.forEach(s=>{ P.push(new THREE.Vector3(...s[0])); L.push(new THREE.Vector3(...s[1])); });
+  let head=0;
+  const toW=(t,y,i)=>new THREE.Vector3(X0+t*SX,y,zOf(i)+.17);
+  return {
+    exp:1.1,bloom:.55,
+    beats:[{dur:2.6,hold:2.6},{dur:3.4,hold:2.6},{dur:2.2,hold:3.4},{dur:2.0,hold:4.6}],
+    notes:['Vantage: self-hosted observability and evaluation for LLM agents. This is one agent run, drawn as it happens.','Every step is a span: the plan, each model call, each tool call. Here a fetch times out, and you can see exactly what the agent did next.','Then the run is scored. Evals run over the traces, so a change that quietly breaks the agent shows up before users find it.','It’s open source under MIT, installable as vantage-sdk from PyPI, and runs on your own servers.'],
+    update(S){
+      cam.aspect=cssW/cssH; cam.fov=fitFov(32); const t=S.t;
+      head=S.k(0,.3,4.8,lin)*5.0+S.k(1,0,3.0,lin)*4.2+S.k(2,0,1.4,out3)*2.6;
+      const fail=clamp((head-6.2)/.4)*(1-S.k(3,0,1.5,lin)*.4);
+      for(const m of mats){ const u=m.uniforms; u.uHead.value=head; u.uT.value=t; u.uFail.value=fail; u.uCam.value.copy(cam.position); }
+      floor.material.uniforms.uG.value=clamp(t/1.5); floor.material.uniforms.uHead.value=head;
+      sheet.position.x=X0+head*SX; sheet.material.uniforms.uA.value=clamp(t/1.2)*(1-S.k(2,1.2,2.2,lin));
+      dp.scale(cam);
+      // camera moves between four framings
+      const b=S.beat, k=b===0?1:S.k(b,0,this.beats[b].dur+.6,io3);
+      pos.lerpVectors(P[Math.max(0,b-1)],P[b],k); look.lerpVectors(L[Math.max(0,b-1)],L[b],k);
+      if(b===0){ const e=1-S.k(0,0,5,out3); pos.x-=e*.8; pos.z+=e*1.2; }
+      pos.x+=S.mouse.x*.3+Math.sin(t*.15)*.12; pos.y+=S.mouse.y*.12;
+      cam.position.copy(pos); aimOffset(cam,pos,look,.22,aim); cam.lookAt(aim); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    },
+    render(rt){ R.setRenderTarget(rt); R.render(scene,cam); },
+    text(g,S){
+      const t=S.t;
+      // span labels, projected
+      font(g,{family:MONO,size:15,weight:500});
+      const lab=clamp(t/1.2)*(1-S.k(3,0,1,lin)*.6);
+      spans.forEach((s,i)=>{ const f=clamp((head-s.s)/.35); if(f<=0) return; const p=project(cam,toW(s.s,.24,i)); const isF=s.k&&head>6.2;
+        g.globalAlpha=f*lab; g.fillStyle=isF?'#ff6a50':'rgba(239,233,223,.78)'; g.fillText(s.label,p[0],p[1]);
+        const done=head>=s.e; if(done||isF){ const q=project(cam,toW(Math.min(head,s.e),.24,i)); const txt=isF&&!done?'…':(s.k?'timeout  '+(s.e-s.s).toFixed(1)+' s':(s.e-s.s).toFixed(2)+' s'); g.textAlign='right'; g.fillStyle=isF?'#ff6a50':'rgba(239,233,223,.45)'; g.fillText(txt,q[0],q[1]); g.textAlign='left'; } });
+      g.globalAlpha=1;
+      // eval card, beat 2
+      const ev=S.k(2,.9,2.0,lin)*(1-S.k(3,0,.8,lin));
+      if(ev>0){ const p=project(cam,toW(11.8,.55,0)); const x=p[0]+28, y=p[1]-40, w=330, h=196;
+        g.globalAlpha=ev; g.fillStyle='rgba(12,12,14,.86)'; rrect(g,x,y,w,h,14); g.fill(); g.strokeStyle='rgba(239,233,223,.22)'; g.lineWidth=1.2; g.stroke();
+        font(g,{family:MONO,size:13,weight:500,ls:2}); g.fillStyle=FAINT; g.fillText('EVAL  ·  RUN 0412',x+20,y+32);
+        const rows=[['task success','pass',BONE],['faithfulness','0.82',BONE],['tool errors','1, recovered','#ff6a50'],['latency','11.8 s',BONE]];
+        font(g,{family:MONO,size:15,weight:400}); rows.forEach((r,i)=>{ const yy=y+70+i*32; g.fillStyle=DIM; g.fillText(r[0],x+20,yy); g.textAlign='right'; g.fillStyle=r[2]; g.fillText(r[1],x+w-20,yy); g.textAlign='left'; });
+        g.globalAlpha=1; }
+      // right column
+      const X=1330, MAXW=500;
+      const c0=S.k(0,.5,2.4,lin)*(1-S.k(1,0,.6,lin)), c1=S.k(1,.6,2.2,lin)*(1-S.k(2,0,.6,lin)), c2=S.k(2,.3,1.9,lin)*(1-S.k(3,0,.6,lin)), c3=S.k(3,.3,1.8,lin);
+      scrim(g,'right',Math.max(c0,c1,c2,c3));
+      eyebrow(g,'AGENT OBSERVABILITY  ·  EVALS',X,250,Math.max(c0,c1,c2,c3));
+      words(g,'Vantage',X,340,{family:SERIF,size:104,ls:-1.5},Math.max(c0,c1,c2,c3));
+      words(g,'See what your agent actually did.',X,410,{family:SERIF,italic:true,size:40,stagger:.4},c0);
+      para(g,'Self-hosted observability and evaluation for LLM agents.',X,470,MAXW,{size:25,weight:300,color:DIM},c0);
+      para(g,'Every run becomes a trace: the plan, each model call and each tool call, in order, with what went in, what came out and how long it took.',X,400,MAXW,{size:25,weight:300,color:DIM},c1);
+      words(g,'When a tool fails, you see where,',X,620,{family:SERIF,italic:true,size:34,stagger:.4},S.k(1,1.6,2.8,lin)*(1-S.k(2,0,.6,lin)));
+      words(g,'and what the agent did next.',X,662,{family:SERIF,italic:true,size:34,stagger:.4},S.k(1,1.9,3.1,lin)*(1-S.k(2,0,.6,lin)));
+      para(g,'Then it’s scored. Evals run over the traces, so a prompt or model change that quietly breaks the agent shows up before your users find it.',X,400,MAXW,{size:25,weight:300,color:DIM},c2);
+      stack(g,[['Self-hosted','your traces stay on your servers'],['vantage-sdk','pip install, from PyPI'],['MIT','github.com/ParrvLuthra22/vantage']],X,430,c3);
+    }
+  };
+}
+
+/* =====================================================================
+   SCENE — Vesper (and Friday before it): a voice you can talk to
+   ===================================================================== */
+function sceneVesper(){
+  const scene=new THREE.Scene(); scene.background=new THREE.Color(0x020203);
+  const cam=new THREE.PerspectiveCamera(30,1,.05,80);
+  const orbVS=N3+`in vec3 position; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; uniform float uT,uAmp; out vec3 vW,vN,vP,vS; out float vD;
+    float disp(vec3 p){ float n=n3(p*1.6+vec3(0.,uT*.35,uT*.2))*.6+n3(p*3.7-vec3(uT*.7,0.,0.))*.3+n3(p*8.+uT*1.3)*.1; float band=sin(p.y*7.+uT*5.)*.5+.5; return (n-.5)*(.07+uAmp*.36)+band*uAmp*.05; }
+    vec3 f(vec3 p){ p=normalize(p); return p*(1.+disp(p)); }
+    void main(){ vec3 p=normalize(position); vec3 t1=normalize(cross(p,abs(p.y)<.99?vec3(0,1,0):vec3(1,0,0))), t2=cross(p,t1); float e=.012;
+      vec3 a=f(p), b=f(p+t1*e), c=f(p+t2*e); vec3 n=normalize(cross(b-a,c-a)); if(dot(n,p)<0.) n=-n;
+      vec4 w=modelMatrix*vec4(a,1.); vW=w.xyz; vN=normalize(mat3(modelMatrix)*n); vS=normalize(mat3(modelMatrix)*p); vP=p; vD=disp(p); gl_Position=projectionMatrix*viewMatrix*w; }`;
+  const orbFS=`in vec3 vW,vN,vP,vS; in float vD; uniform vec3 uCam; uniform float uT,uAmp,uWarn,uOn;
+    void main(){ vec3 n=normalize(vN), v=normalize(uCam-vW); float fr=1.-max(dot(normalize(vS),v),0.); float fr2=fr*fr, fr4=fr2*fr2; float fd=clamp((1.-max(dot(n,v),0.))-fr,0.,1.);
+      vec3 tint=mix(vec3(1.,.93,.84),vec3(1.,.30,.12),uWarn);
+      vec3 c=vec3(.003,.003,.0045);
+      vec3 L=normalize(vec3(-.5,.7,.6)); float sp=max(dot(reflect(-L,n),v),0.); sp*=sp; sp*=sp; sp*=sp; sp*=sp;
+      c+=tint*fr4*fr*(1.4+uAmp*2.6)+tint*fd*fd*(.25+uAmp*1.2);
+      float ln=sin(vP.y*48.+vD*70.+uT*1.5); ln=smoothstep(.9,1.,ln); c+=tint*ln*(.025+uAmp*.35)*(.2+fr);
+      c+=tint*max(vD,0.)*uAmp*2.5;
+      o=vec4(c*uOn,1.); }`;
+  const orbU={uT:{value:0},uAmp:{value:0},uWarn:{value:0},uOn:{value:0},uCam:{value:new THREE.Vector3()}};
+  const orb=new THREE.Mesh(new THREE.IcosahedronGeometry(1,40),raw(orbVS,orbFS,orbU)); scene.add(orb);
+  // rings
+  const ringFS=`in vec2 vU; uniform float uA,uDash,uWarn,uT,uSpin,uFill; void main(){ float a=fract(vU.x+uT*uSpin); float dash=step(.45,fract(a*uDash)); float filled=step(a,uFill);
+      vec3 tint=mix(vec3(1.,.93,.84),vec3(1.,.30,.12),uWarn); float m=mix(dash*.55,1.,uWarn*filled); o=vec4(tint*m*uA*(1.+uWarn*1.5),1.); }`;
+  const rings=[[1.42,90,.02],[1.62,180,-.012],[1.9,48,.006]].map(([r,d,s],i)=>{
+    const m=new THREE.Mesh(new THREE.TorusGeometry(r,.0055,6,320),raw(`in vec3 position; in vec2 uv; uniform mat4 modelViewMatrix,projectionMatrix; out vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,ringFS,
+      {uA:{value:0},uDash:{value:d},uWarn:{value:0},uT:{value:0},uSpin:{value:s},uFill:{value:1}},{transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+    m.rotation.x=Math.PI/2+(i-1)*.32; m.rotation.y=(i-1)*.25; scene.add(m); return m; });
+  // halo behind the orb
+  const halo=new THREE.Mesh(new THREE.PlaneGeometry(9,9),raw(VW,`in vec2 vU; uniform float uA,uWarn; void main(){ vec2 p=vU-.5; float d=length(p); float g=exp(-d*d*28.)*.6+exp(-d*7.)*.15; vec3 tint=mix(vec3(.6,.62,.7),vec3(1.,.3,.12),uWarn); o=vec4(tint*g*uA*.06,1.); }`,{uA:{value:0},uWarn:{value:0}},{transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+  halo.position.z=-1.2; scene.add(halo);
+  // dust shell
+  const NP=520, sh=points(NP,.035), rng=mulberry(9), base=[];
+  for(let i=0;i<NP;i++){ const th=rng()*Math.PI*2, ph=Math.acos(rng()*2-1), r=1.9+rng()*1.8; base.push([th,ph,r,rng()]); sh.s[i]=.4+rng()*.8; }
+  scene.add(sh.obj);
+  const voice=x=>clamp((.55+.45*Math.sin(x*11.)*Math.sin(x*4.7+1.3))*(.65+.35*Math.sin(x*2.1)));
+  const pos=new THREE.Vector3(), look=new THREE.Vector3(), aim=new THREE.Vector3(), ORIGIN=new THREE.Vector3();
+  const USER='Vesper, clear out my Downloads folder.', VES='Of course. That would delete 214 files. Shall I proceed?';
+  let amp=0, warn=0, listen=0;
+  return {
+    exp:1.05,bloom:.38,
+    beats:[{dur:2.4,hold:2.4},{dur:5.8,hold:1.6},{dur:2.0,hold:3.6},{dur:2.2,hold:4.0},{dur:2.0,hold:4.4}],
+    notes:['Vesper: an AI agent runtime for macOS, with a butler’s manners.','You talk to it; it plans with tool calls and answers in its own voice.','Anything destructive stops at the Guardian gate until you say yes.','Groq does the planning off-machine, because my Mac is an 8 GB M3. A FastAPI gateway ties together the Tauri HUD, MCP tool servers and semantic memory.','Before Vesper there was Friday: a multi-agent LangGraph assistant with Whisper, Vosk and Kokoro for voice, ChromaDB memory and AppleScript bridges.'],
+    update(S){
+      cam.aspect=cssW/cssH; cam.fov=fitFov(30); const t=S.t, dt=S.dt;
+      const on=S.k(0,0,1.6,out3);
+      // who is speaking
+      let target=.05+.03*Math.sin(t*1.3), lis=0;
+      if(S.beat===1){ if(S.bt>.2&&S.bt<2.3){ lis=voice(t*1.3); } if(S.bt>2.7&&S.bt<5.6) target=.25+.75*voice(t); }
+      if(S.beat===2) target=.08;
+      amp+=(target-amp)*Math.min(1,dt*10); listen+=(lis-listen)*Math.min(1,dt*10);
+      const w=S.k(2,.1,.9,out3)*(1-S.k(3,0,1.2,lin)); warn+=(w-warn)*Math.min(1,dt*6);
+      orbU.uT.value=t; orbU.uAmp.value=amp; orbU.uWarn.value=warn; orbU.uOn.value=on;
+      orb.scale.setScalar(.82+.18*on+amp*.03);
+      orb.rotation.y=t*.08;
+      rings.forEach((r,i)=>{ const u=r.material.uniforms; u.uT.value=t; u.uA.value=S.k(0,.4+i*.25,1.8+i*.25,out3)*(.45+listen*.9); u.uWarn.value=i===0?warn:warn*.35;
+        u.uFill.value=i===0?(S.beat===2?clamp(S.bt/3):1):1; r.rotation.z=t*(.05+i*.03)*(i%2?-1:1); r.scale.setScalar(1+listen*.04*(i+1)); });
+      halo.material.uniforms.uA.value=on*(1+amp*1.5); halo.material.uniforms.uWarn.value=warn; halo.quaternion.copy(cam.quaternion);
+      for(let i=0;i<NP;i++){ const [th,ph,r,sd]=base[i]; const a=th+t*(.04+sd*.05), rr=r*(1+amp*.12*Math.sin(t*3+sd*20)); sh.pos[i*3]=rr*Math.sin(ph)*Math.cos(a); sh.pos[i*3+1]=rr*Math.cos(ph)*.7; sh.pos[i*3+2]=rr*Math.sin(ph)*Math.sin(a); sh.a[i]=on*(.15+.35*sd)*(1+amp); sh.r[i]=warn*(sd>.6?1:0); }
+      sh.dirty(); sh.scale(cam);
+      // camera: the orb sits right of centre; the stack beats drift a little further out
+      const back=S.k(3,0,2.2,io3);
+      pos.set(Math.sin(t*.1)*.35+S.mouse.x*.35,.15+S.mouse.y*.15,8.6+back*.6); look.set(0,-.55,0);
+      cam.position.copy(pos); aimOffset(cam,pos,look,-.30,aim); cam.lookAt(aim); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+      orbU.uCam.value.copy(cam.position);
+    },
+    render(rt){ R.setRenderTarget(rt); R.render(scene,cam); },
+    text(g,S){
+      const t=S.t, X=140, MW=640;
+      const c0=S.k(0,.6,2.3,lin)*(1-S.k(1,0,.6,lin));
+      const o=project(cam,ORIGIN);
+      scrim(g,'left',.55);
+      eyebrow(g,'AGENT RUNTIME  ·  MACOS',X,330,c0);
+      words(g,'Vesper',X,470,{family:SERIF,size:176,ls:-3},c0);
+      words(g,'An AI agent for your Mac, with a butler’s manners.',X+6,546,{size:34,weight:300,color:DIM,stagger:.5},c0);
+      // the exchange
+      const c1=S.k(1,0,.6,lin)*(1-S.k(3,0,.6,lin));
+      if(c1>0){ const cy=900;
+        const u=clamp((S.beat>1?99:S.bt-.2)/2.0), v=clamp((S.beat>1?99:S.bt-2.7)/2.8);
+        const ut=USER.slice(0,Math.round(USER.length*u)), vt=VES.slice(0,Math.round(VES.length*v));
+        g.globalAlpha=c1; g.textAlign='center';
+        font(g,{family:MONO,size:14,weight:500,ls:2.5}); g.fillStyle=FAINT;
+        if(ut) g.fillText('YOU',o[0],cy-118);
+        font(g,{size:30,weight:300}); g.fillStyle=DIM; if(ut) g.fillText(ut,o[0],cy-80);
+        font(g,{family:MONO,size:14,weight:500,ls:2.5}); g.fillStyle=warn>.5?'#ff6a50':FAINT;
+        if(vt) g.fillText('VESPER',o[0],cy-22);
+        font(g,{family:SERIF,italic:true,size:40}); g.fillStyle=BONE; if(vt) g.fillText(vt,o[0],cy+22);
+        g.textAlign='left'; g.globalAlpha=1; }
+      // guardian
+      const c2=S.k(2,.2,1.4,lin)*(1-S.k(3,0,.6,lin));
+      if(c2>0){ font(g,{family:MONO,size:14,weight:500,ls:2}); const txt='GUARDIAN  ·  delete 214 files in ~/Downloads  ·  waiting for your yes'; const w=g.measureText(txt).width;
+        const x=o[0]-w/2-34, y=o[1]-330; g.globalAlpha=c2; g.fillStyle='rgba(40,10,6,.78)'; rrect(g,x,y,w+56,40,20); g.fill(); g.strokeStyle='rgba(255,90,60,.6)'; g.lineWidth=1.2; g.stroke();
+        g.fillStyle=Math.sin(t*6)>0?RED:'rgba(255,74,46,.35)'; g.beginPath(); g.arc(x+22,y+20,5,0,7); g.fill(); g.fillStyle='#ffd9d0'; g.fillText(txt,x+38,y+25); g.globalAlpha=1; }
+      words(g,'Nothing destructive',X,400,{family:SERIF,size:76,ls:-1},c2);
+      words(g,'runs without a yes.',X,476,{family:SERIF,size:76,ls:-1},S.k(2,.4,1.6,lin)*(1-S.k(3,0,.6,lin)));
+      para(g,'Vesper plans with tool calls. A Guardian gate sits between the planner and your Mac, and holds anything risky until you approve it.',X+4,560,600,{size:26,weight:300,color:DIM},S.k(2,.8,2.2,lin)*(1-S.k(3,0,.6,lin)));
+      // stack
+      const c3=S.k(3,.3,1.8,lin)*(1-S.k(4,0,.6,lin));
+      eyebrow(g,'HOW VESPER IS BUILT',X,250,c3);
+      stack(g,[['Groq','planning runs off-machine: the Mac is an 8 GB M3'],['FastAPI','one gateway for the HUD, tools and memory'],['Tauri','the HUD you talk to'],['MCP','tools as servers, plus semantic memory']],X,340,c3);
+      // friday
+      const c4=S.k(4,.2,1.6,lin);
+      eyebrow(g,'BEFORE VESPER',X,330,c4);
+      words(g,'Friday',X,450,{family:SERIF,size:140,ls:-2},c4);
+      para(g,'A multi-agent LangGraph assistant for macOS. Whisper, Vosk and Kokoro to listen and speak, ChromaDB for memory, and AppleScript bridges to drive the Mac.',X+4,530,MW,{size:27,weight:300,color:DIM},S.k(4,.6,2.0,lin));
+      words(g,'Everything Vesper does better, Friday taught me first.',X+4,760,{family:SERIF,italic:true,size:34,stagger:.4},S.k(4,1.4,2.6,lin));
+    }
+  };
+}
+
+/* =====================================================================
+   SCENE — agents that work together: MMAS, then Anvil
+   ===================================================================== */
+function sceneAgents(){
+  const scene=new THREE.Scene(); scene.background=new THREE.Color(0x030304);
+  const cam=new THREE.PerspectiveCamera(32,1,.05,80);
+  const MM=[[-2.1,.05,0],[-.6,1.0,-.35],[.9,.05,0],[-.6,-.9,.35],[-.6,.05,0]].map(v=>new THREE.Vector3(...v));
+  const AV=[-2.8,-1.4,0,1.4,2.8].map(x=>new THREE.Vector3(x,.6,0));
+  const EM=[[0,1],[1,2],[2,3],[3,2]], EA=[[0,1],[1,2],[2,3],[3,4]], K=72;
+  const LM=['SEARCH','READER','WRITER','CRITIC',''], LA=['ISSUE URL','CLONE','SANDBOX','AGENT','FIX'];
+  const nodeFS=`in vec3 vW; uniform vec3 uCam,uC; uniform float uI; in vec3 vN; void main(){ vec3 n=normalize(vN), v=normalize(uCam-vW); float fr=1.-max(dot(n,v),0.); float f2=fr*fr;
+      vec3 c=uC*(.05+f2*f2*1.6+pow(max(dot(n,v),0.),3.)*.35*uI)*uI; o=vec4(c,1.); }`;
+  const nodeVS=`in vec3 position,normal; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; out vec3 vW,vN; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*w; }`;
+  const sg=new THREE.SphereGeometry(.17,48,32);
+  const nodes=[0,1,2,3,4].map(()=>{ const m=new THREE.Mesh(sg,raw(nodeVS,nodeFS,{uCam:{value:new THREE.Vector3()},uC:{value:new THREE.Vector3(1,.93,.84)},uI:{value:0}})); scene.add(m); return m; });
+  const halos=points(5,1.3); scene.add(halos.obj);
+  const E=EM.length+EA.length, flow=points(E*K,.07); scene.add(flow.obj);
+  for(let e=0;e<E;e++) for(let j=0;j<K;j++){ flow.s[e*K+j]=.55; flow.r[e*K+j]=e===3?1:0; }
+  const bg=dust(600,[-10,10,-5,5,-10,-2],13,.035,.3); scene.add(bg.obj);
+  const cur=[0,1,2,3,4].map(()=>new THREE.Vector3()), pos=new THREE.Vector3(), look=new THREE.Vector3(), aim=new THREE.Vector3();
+  const A=new THREE.Vector3(), B=new THREE.Vector3(), C=new THREE.Vector3(), Q=new THREE.Vector3();
+  let morph=0, nodeOn=[0,0,0,0,0];
+  return {
+    exp:1.1,bloom:.65,
+    beats:[{dur:2.4,hold:2.2},{dur:2.4,hold:4.6},{dur:2.8,hold:5.2}],
+    notes:['Two systems where agents work together and check each other.','MMAS is a research pipeline in four roles. Search finds sources, Reader pulls out the facts, Writer drafts, and Critic sends the draft back until it holds up. Built with LangChain, Groq, Tavily and Streamlit.','Anvil is an autonomous coding-agent harness, built overnight for AI Harness Hackathon 2026. Give it a GitHub issue URL: it clones the repo, works inside a Docker sandbox, and you watch it from a Textual TUI.'],
+    update(S){
+      cam.aspect=cssW/cssH; cam.fov=fitFov(32); const t=S.t;
+      morph=S.k(2,0,2.2,io3);
+      for(let i=0;i<5;i++){ cur[i].lerpVectors(MM[i],AV[i],morph); cur[i].y+=Math.sin(t*.7+i*1.7)*.04; nodeOn[i]=i<4?S.k(0,.2+i*.22,1.0+i*.22,out3):morph;
+        nodes[i].position.copy(cur[i]); nodes[i].scale.setScalar(Math.max(.001,nodeOn[i])); }
+      // edges
+      const edgeOn=S.k(0,1.0,2.2,lin);
+      let idx=0;
+      const sets=[[EM,(1-morph)*edgeOn,.32],[EA,morph,.18]];
+      const hit=[0,0,0,0,0];
+      for(const [list,wgt,bend] of sets) for(let e=0;e<list.length;e++){
+        const [a,b]=list[e]; A.copy(cur[a]); B.copy(cur[b]); const dx=B.x-A.x, dy=B.y-A.y, len=Math.hypot(dx,dy)||1;
+        C.set((A.x+B.x)/2-dy/len*len*bend,(A.y+B.y)/2+dx/len*len*bend,(A.z+B.z)/2+.25);
+        const ph=fract(t*.42+e*.25+(list===EA?.13:0));
+        hit[b]+=wgt*Math.exp(-Math.pow((1-ph)*6,2));
+        for(let j=0;j<K;j++){ const s=j/(K-1), u=1-s; Q.set(u*u*A.x+2*u*s*C.x+s*s*B.x,u*u*A.y+2*u*s*C.y+s*s*B.y,u*u*A.z+2*u*s*C.z+s*s*B.z);
+          const i3=(idx*K+j)*3; flow.pos[i3]=Q.x; flow.pos[i3+1]=Q.y; flow.pos[i3+2]=Q.z;
+          const x=(s-ph)*10; const reach=clamp((edgeOn*1.4-s)*4); flow.a[idx*K+j]=wgt*reach*(.10+1.3*Math.exp(-x*x))*Math.min(1,nodeOn[a]*2); }
+        idx++; }
+      flow.dirty(); flow.scale(cam);
+      for(let i=0;i<5;i++){ const I=nodeOn[i]*(.9+Math.min(1.2,hit[i]*1.4)); nodes[i].material.uniforms.uI.value=I; halos.pos[i*3]=cur[i].x; halos.pos[i*3+1]=cur[i].y; halos.pos[i*3+2]=cur[i].z; halos.a[i]=nodeOn[i]*(.18+.35*Math.min(1,hit[i])); }
+      halos.dirty(); halos.scale(cam); bg.scale(cam);
+      // camera
+      pos.set(S.mouse.x*.4+Math.sin(t*.12)*.25,.5+S.mouse.y*.2,lerp(7.6,8.2,morph)); look.set(lerp(-.6,0,morph),lerp(.05,-.9,morph),0);
+      cam.position.copy(pos); aimOffset(cam,pos,look,lerp(-.27,0,morph),aim); cam.lookAt(aim); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+      for(const n of nodes) n.material.uniforms.uCam.value.copy(cam.position);
+    },
+    render(rt){ R.setRenderTarget(rt); R.render(scene,cam); },
+    text(g,S){
+      // node labels
+      font(g,{family:MONO,size:14,weight:500,ls:2.5}); g.textAlign='center';
+      for(let i=0;i<5;i++){ if(nodeOn[i]<.05) continue; const p=project(cam,tmpQ.copy(cur[i]).add(tmpQ2.set(0,-.36,0)));
+        const lm=LM[i], la=LA[i];
+        if(lm&&morph<1){ g.globalAlpha=nodeOn[i]*(1-morph)*.85; g.fillStyle=i===3?'#ff8a70':BONE; g.fillText(lm,p[0],p[1]); }
+        if(morph>0){ g.globalAlpha=morph*.85; g.fillStyle=BONE; g.fillText(la,p[0],p[1]); } }
+      g.textAlign='left'; g.globalAlpha=1;
+      const X=140;
+      const c0=S.k(0,.4,2.0,lin)*(1-S.k(1,0,.6,lin));
+      const c1=S.k(1,.3,1.8,lin)*(1-S.k(2,0,.8,lin));
+      const c2=S.k(2,1.2,2.8,lin);
+      scrim(g,'left',Math.max(c0,c1)*.8); scrim(g,'bottom',c2);
+      words(g,'Agents that check',X,440,{family:SERIF,size:110,ls:-2},c0);
+      words(g,'each other’s work.',X,550,{family:SERIF,size:110,ls:-2},S.k(0,.7,2.3,lin)*(1-S.k(1,0,.6,lin)));
+      eyebrow(g,'MULTI-AGENT RESEARCH SYSTEM',X,270,c1);
+      words(g,'MMAS',X,380,{family:SERIF,size:130,ls:-2},c1);
+      para(g,'A research pipeline in four roles. Search finds sources, Reader pulls out the facts, Writer drafts, and Critic sends the draft back until it holds up.',X+4,460,600,{size:27,weight:300,color:DIM},S.k(1,.6,2.2,lin)*(1-S.k(2,0,.8,lin)));
+      words(g,'LangChain  ·  Groq  ·  Tavily  ·  Streamlit',X+4,690,{family:MONO,size:17,weight:500,color:FAINT,ls:1},S.k(1,1.4,2.6,lin)*(1-S.k(2,0,.8,lin)));
+      eyebrow(g,'AI HARNESS HACKATHON 2026  ·  BUILT OVERNIGHT, TEAM OF THREE',X,690,c2);
+      words(g,'Anvil',X,820,{family:SERIF,size:140,ls:-2},c2);
+      para(g,'An autonomous coding-agent harness. Give it a GitHub issue URL: it clones the repo itself, works inside a Docker sandbox (git worktrees when Docker isn’t there) and runs from a Textual TUI.',X+470,740,1000,{size:26,weight:300,color:DIM},S.k(2,1.6,3.2,lin));
+      words(g,'Python  ·  Textual  ·  Docker  ·  multi-language repos   ·   v1.0  ·  github.com/ParrvLuthra22/anvil',X+4,950,{family:MONO,size:17,weight:500,color:FAINT,ls:.5},S.k(2,2.2,3.6,lin));
+    }
+  };
+}
+const tmpQ=new THREE.Vector3(), tmpQ2=new THREE.Vector3();
+
+/* =====================================================================
+   SCENE — upSosh: a city at night, and the small events in it
+   ===================================================================== */
+function sceneUpsosh(){
+  const scene=new THREE.Scene(); scene.background=new THREE.Color(0x020203);
+  const cam=new THREE.PerspectiveCamera(34,1,.05,120);
+  const PINS=[[-2.6,-1.0,'RUN CLUB'],[1.9,-2.3,'HOUSE PARTY'],[3.3,1.1,'COOKING CLASS'],[-.5,1.9,'COLLEGE SPEAKER NIGHT'],[-4.2,1.7,'RUN CLUB'],[.9,-.15,'HOUSE PARTY']];
+  const pinU=Array.from({length:6},()=>new THREE.Vector3(0,0,0));
+  const map=new THREE.Mesh(new THREE.PlaneGeometry(40,26,1,1),raw(VW,`in vec3 vW; uniform float uT,uOn; uniform vec3 uPins[6];
+    float iso(float n,float w){ float d=abs(n-.5)/max(fwidth(n),1e-5); return smoothstep(w,0.,d); }
+    void main(){ vec2 p=vW.xz;
+      float dens=smoothstep(.28,.72,fbm(p*.15+3.))*exp(-length(p*vec2(.8,1.))*.05);
+      vec2 w=(p+vec2(fbm(p*.25),fbm(p*.25+7.))*1.8)*1.7; vec2 gq=abs(fract(w)-.5)/max(fwidth(w),vec2(1e-5)); float grid=smoothstep(1.1,0.,min(gq.x,gq.y));
+      vec2 w2=w*2.3+5.; vec2 gq2=abs(fract(w2)-.5)/max(fwidth(w2),vec2(1e-5)); float lanes=smoothstep(.9,0.,min(gq2.x,gq2.y));
+      float art=iso(vn(p*.13),1.6)+iso(vn(p*.09+9.),1.6)+iso(vn(p*.21+3.),1.2)*.5;
+      float rx=p.x-(-1.0+sin(p.y*.32)*1.6+sin(p.y*.11)*2.); float water=smoothstep(.04,-.04,abs(rx)-.38);
+      vec2 id=floor(p*14.); float lt=step(.7,h12(id))*smoothstep(.16,.0,length(fract(p*14.)-.5))*(.6+.4*sin(uT*1.3+h12(id+4.)*40.));
+      vec3 warm=vec3(1.,.8,.58);
+      vec3 c=vec3(.0028,.003,.0038);
+      c+=warm*(grid*.06+lanes*.025)*dens+warm*art*(.10+.35*dens)+warm*lt*dens*.9;
+      c*=1.-water*.6;
+      for(int i=0;i<6;i++){ vec3 P=uPins[i]; if(P.z<.01) continue; float d=length(p-P.xy); float ph=fract(uT*.55+float(i)*.17)*.9; float e=(d-ph)*14.; float ring=exp(-e*e)*(1.-ph/.9);
+        c+=vec3(1.,.30,.12)*(ring*.45+exp(-d*d*140.)*1.6+exp(-d*2.5)*.03)*P.z; }
+      c*=uOn*exp(-length(p)*.035);
+      o=vec4(c,1.); }`,{uT:{value:0},uOn:{value:0},uPins:{value:pinU}}));
+  map.rotation.x=-Math.PI/2; scene.add(map);
+  // beams
+  const bG=new THREE.CylinderGeometry(.012,.012,1,8,1,true); bG.translate(0,.5,0);
+  const bF=`in vec3 vW; in vec2 vU; uniform float uA; void main(){ float y=vU.y; float a=(1.-y); a*=a; o=vec4(vec3(1.,.36,.16)*a*uA*2.2,1.); }`;
+  const beams=PINS.map(p=>{ const m=new THREE.Mesh(bG,raw(VW,bF,{uA:{value:0}},{transparent:true,blending:THREE.AdditiveBlending,depthWrite:false})); m.position.set(p[0],0,p[1]); scene.add(m); return m; });
+  const tops=points(6,.5); tops.u.uCol.value.set(1,.4,.2); scene.add(tops.obj);
+  const motes=dust(300,[-12,12,.2,3.5,-9,6],5,.03,.25); scene.add(motes.obj);
+  const pos=new THREE.Vector3(), look=new THREE.Vector3(), aim=new THREE.Vector3(), tops3=PINS.map(()=>new THREE.Vector3());
+  const pinOn=new Array(6).fill(0);
+  return {
+    exp:1.1,bloom:.6,
+    beats:[{dur:2.6,hold:2.4},{dur:2.8,hold:3.6},{dur:3.2,hold:4.6}],
+    notes:['upSosh: small events, booked in a tap. I co-founded it with Aadit Vachher and I’m the CTO.','Run clubs, house parties, cooking classes, college speaker nights: the events that never make it onto ticketing sites. Built for 18 to 30 year olds.','Hosting is free. Guests pay through Razorpay with a flat ₹25 per booking. It’s live in Delhi NCR and we’re onboarding hosts, talking to hosts and guests before we build more.'],
+    update(S){
+      cam.aspect=cssW/cssH; cam.fov=fitFov(34); const t=S.t;
+      map.material.uniforms.uT.value=t; map.material.uniforms.uOn.value=S.k(0,0,2.2,out3);
+      for(let i=0;i<6;i++){ const a=S.k(1,.2+i*.32,1.1+i*.32,out3); pinOn[i]=a; pinU[i].set(PINS[i][0],PINS[i][1],a); // world x,z
+        const h=a*(1.1+(i%3)*.35); beams[i].scale.set(1,Math.max(.001,h),1); beams[i].material.uniforms.uA.value=a;
+        tops3[i].set(PINS[i][0],h,PINS[i][1]); tops.pos[i*3]=tops3[i].x; tops.pos[i*3+1]=tops3[i].y; tops.pos[i*3+2]=tops3[i].z; tops.a[i]=a*(.7+.3*Math.sin(t*3+i)); }
+      tops.dirty(); tops.scale(cam); motes.scale(cam);
+      const orb=t*.03, b2=S.k(2,0,3,io3);
+      pos.set(Math.sin(orb)*1.2+S.mouse.x*.4,lerp(13,10.2,S.k(0,0,5,out3))+S.mouse.y*.2,lerp(9.2,7.4,S.k(0,0,5,out3))+b2*.4);
+      look.set(0,0,-.2);
+      cam.position.copy(pos); aimOffset(cam,pos,look,lerp(0,.0,b2),aim); cam.lookAt(aim); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    },
+    render(rt){ R.setRenderTarget(rt); R.render(scene,cam); },
+    text(g,S){
+      const t=S.t, X=140;
+      // pin labels
+      font(g,{family:MONO,size:13,weight:500,ls:2}); g.textAlign='center';
+      const lab=1-S.k(2,0,1,lin)*.55;
+      for(let i=0;i<6;i++){ if(pinOn[i]<.05) continue; const p=project(cam,tops3[i]); g.globalAlpha=pinOn[i]*lab; const w=g.measureText(PINS[i][2]).width;
+        g.fillStyle='rgba(10,10,12,.7)'; rrect(g,p[0]-w/2-10,p[1]-40,w+20,24,12); g.fill(); g.fillStyle='#ffd9d0'; g.fillText(PINS[i][2],p[0],p[1]-23); }
+      g.textAlign='left'; g.globalAlpha=1;
+      const c0=S.k(0,.6,2.2,lin)*(1-S.k(1,0,.6,lin)), c1=S.k(1,.5,2.0,lin)*(1-S.k(2,0,.6,lin)), c2=S.k(2,.3,1.8,lin);
+      scrim(g,'bottom',c0); scrim(g,'left',Math.max(c1,c2)*.85);
+      eyebrow(g,'CO-FOUNDER AND CTO',X,770,c0);
+      words(g,'upSosh',X,890,{family:SERIF,size:150,ls:-2},c0);
+      words(g,'Small events, booked in a tap. Co-founded with Aadit Vachher.',X+6,960,{size:32,weight:300,color:DIM,stagger:.5},c0);
+      words(g,'The events that never make',X,330,{family:SERIF,size:72,ls:-1},c1);
+      words(g,'it onto ticketing sites.',X,410,{family:SERIF,size:72,ls:-1},S.k(1,.8,2.3,lin)*(1-S.k(2,0,.6,lin)));
+      para(g,'Run clubs, house parties, cooking classes, college speaker nights. Built for 18 to 30 year olds who host them and go to them.',X+4,500,600,{size:27,weight:300,color:DIM},S.k(1,1.2,2.6,lin)*(1-S.k(2,0,.6,lin)));
+      eyebrow(g,'UPSOSH',X,270,c2);
+      words(g,'Free to host.',X,370,{family:SERIF,size:80,ls:-1},c2);
+      words(g,'₹25 to book.',X,460,{family:SERIF,size:80,ls:-1,color:'#ff6a50'},S.k(2,.6,2.0,lin));
+      para(g,'Guests pay through Razorpay, with a flat ₹25 per booking. Live in Delhi NCR and onboarding hosts. We’re talking to hosts and guests before we build more.',X+4,550,600,{size:26,weight:300,color:DIM},S.k(2,1.0,2.4,lin));
+      words(g,'Razorpay  ·  Neon Postgres  ·  Render',X+4,790,{family:MONO,size:17,weight:500,color:FAINT,ls:1},S.k(2,1.6,2.8,lin));
+      // booking card
+      const ck=S.k(2,.8,2.2,out3);
+      if(ck>0){ const x=1250, y=300+(1-ck)*30, w=520, h=440; g.globalAlpha=ck;
+        g.fillStyle='rgba(13,13,15,.9)'; rrect(g,x,y,w,h,22); g.fill(); g.strokeStyle='rgba(239,233,223,.16)'; g.lineWidth=1.2; g.stroke();
+        font(g,{family:MONO,size:13,weight:500,ls:2.5}); g.fillStyle='#ff8a70'; g.fillText('RUN CLUB  ·  SUNDAY 6:30 AM',x+36,y+56);
+        font(g,{family:SERIF,size:48}); g.fillStyle=BONE; g.fillText('Slow and social 5K',x+34,y+118);
+        font(g,{size:21,weight:300}); g.fillStyle=DIM; g.fillText('Hosted by a local run club  ·  24 spots left',x+36,y+156);
+        g.fillStyle='rgba(239,233,223,.12)'; g.fillRect(x+36,y+190,w-72,1);
+        font(g,{size:21}); [['Hosting','free'],['Booking fee','₹25 flat']].forEach((r,i)=>{ const yy=y+236+i*40; g.fillStyle=DIM; g.fillText(r[0],x+36,yy); g.textAlign='right'; g.fillStyle=BONE; g.fillText(r[1],x+w-36,yy); g.textAlign='left'; });
+        const paid=S.k(2,3.0,3.4,lin);
+        g.fillStyle=paid>.5?'rgba(239,233,223,.92)':RED; rrect(g,x+36,y+332,w-72,64,32); g.fill();
+        font(g,{size:23,weight:500}); g.textAlign='center'; g.fillStyle=paid>.5?'#0b0b0c':'#fff'; g.fillText(paid>.5?'Booked. See you Sunday.':'Pay with Razorpay',x+w/2,y+372); g.textAlign='left';
+        g.globalAlpha=1; }
+    }
+  };
+}
+
+/* =====================================================================
+   SCENE — experience: a corridor of light, one door per job
+   ===================================================================== */
+function sceneExperience(){
+  const scene=new THREE.Scene(); scene.background=new THREE.Color(0x020203);
+  const cam=new THREE.PerspectiveCamera(40,1,.05,80);
+  const L=44, RINGS=74, rng=mulberry(31);
+  const slots=[[-1.7,-1.15],[1.7,-1.15],[-1.7,1.15],[1.7,1.15],[-2.4,-.45],[2.4,-.45],[-2.4,.45],[2.4,.45],[-.55,-1.15],[.55,-1.15],[0,1.15]];
+  const list=[]; for(let j=0;j<RINGS;j++) for(const s of slots){ if(rng()<.3) continue; list.push([s[0],s[1],j*L/RINGS+rng()*.3,.25+rng()*.7,rng()<.035?1:0]); }
+  const N=list.length, geo=new THREE.BoxGeometry(1,1,1); geo.translate(0,0,-.5);
+  const aZ=new Float32Array(N), aRed=new Float32Array(N);
+  const mesh=new THREE.InstancedMesh(geo,raw(`in vec3 position; in mat4 instanceMatrix; in float aZ,aRed; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; uniform float uTravel,uStretch; out float vD,vR;
+    void main(){ vec3 p=position; p.z*=uStretch; vec4 lp=instanceMatrix*vec4(p,1.); float zz=-mod(aZ+uTravel,${L}.)+2.; lp.z+=zz; vD=-lp.z; vR=aRed; gl_Position=projectionMatrix*viewMatrix*modelMatrix*lp; }`,
+    `in float vD,vR; uniform float uOn; void main(){ vec3 tint=mix(vec3(1.,.93,.84),vec3(1.,.28,.11)*1.6,vR); float f=exp(-max(vD,0.)*.075)*smoothstep(${L-2}.,${L-9}.,vD)*smoothstep(-2.,.6,vD); o=vec4(tint*f*1.1*uOn,1.); }`,
+    {uTravel:{value:0},uStretch:{value:1},uOn:{value:0}}),N);
+  const m4=new THREE.Matrix4();
+  list.forEach((s,i)=>{ m4.makeScale(.02,.02,s[3]).setPosition(s[0],s[1],0); mesh.setMatrixAt(i,m4); aZ[i]=s[2]; aRed[i]=s[4]; });
+  geo.setAttribute('aZ',new THREE.InstancedBufferAttribute(aZ,1)); geo.setAttribute('aRed',new THREE.InstancedBufferAttribute(aRed,1));
+  mesh.frustumCulled=false; scene.add(mesh);
+  // a faint floor sheen
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(6,60),raw(VW,`in vec3 vW; uniform float uOn; void main(){ float f=exp(-abs(vW.x)*.9)*exp(-max(-vW.z,0.)*.05); o=vec4(vec3(.02,.019,.018)*f*uOn,1.); }`,{uOn:{value:0}},{transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+  floor.rotation.x=-Math.PI/2; floor.position.set(0,-1.2,-20); scene.add(floor);
+  let travel=0, lastT=-1;
+  const look=new THREE.Vector3();
+  const JOBS=[
+    {n:'01',co:'Hecta',role:'Frontend & Automation Engineer  ·  Internship',body:'Built the frontend and the automation behind it, taking over work the team used to do by hand.',big:'80%',bigl:'reduction in manual workflow'},
+    {n:'02',co:'Mercor',role:'Paid project  ·  November 2026',body:'Selected after an AI interview to record real working sessions: material used to train AI models on how people actually work.'},
+    {n:'03',co:'Research',role:'Molecular toxicity prediction  ·  Tox21',body:'Molecular fingerprints against graph neural networks, in a team guided by a professor from NIT Delhi. My part: the shared infrastructure, the evaluation harness and the XGBoost models.'}];
+  return {
+    exp:1.05,bloom:.7,
+    beats:[{dur:2.2,hold:4.4},{dur:2.2,hold:4.2},{dur:2.2,hold:5.0}],
+    notes:['Hecta: frontend and automation engineering. The automation cut manual workflow by 80%.','Mercor: a paid project in November 2026, after an AI interview. I recorded real workflows used as training material for AI models.','Research: molecular toxicity prediction on Tox21, guided by a professor from NIT Delhi. I built the shared infrastructure, the evaluation harness and the XGBoost models.'],
+    update(S){
+      cam.aspect=cssW/cssH; cam.fov=fitFov(40); const t=S.t;
+      const dt=lastT<0||t<lastT?0:t-lastT; lastT=t;
+      const burst=Math.sin(Math.PI*S.k(S.beat,0,1.4,lin));
+      travel+=dt*(1.1+burst*burst*9);
+      const u=mesh.material.uniforms; u.uTravel.value=travel; u.uStretch.value=1+burst*burst*5; u.uOn.value=clamp(t/1.2);
+      floor.material.uniforms.uOn.value=clamp(t/1.2);
+      cam.position.set(S.mouse.x*.18+Math.sin(t*.4)*.05,S.mouse.y*.1+Math.sin(t*.33)*.04,0);
+      look.set(-3.4+S.mouse.x*.3,0,-10); cam.lookAt(look); cam.rotation.z+=Math.sin(t*.2)*.01+burst*.015; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    },
+    render(rt){ R.setRenderTarget(rt); R.render(scene,cam); },
+    text(g,S){
+      const X=140, b=S.beat, J=JOBS[b];
+      const k=S.k(b,.5,2.0,lin)*(b<2?1-clamp((S.bt-(this.beats[b].dur+this.beats[b].hold-.5))/.5):1);
+      scrim(g,'left',.75);
+      eyebrow(g,'EXPERIENCE  ·  '+J.n+' / 03',X,300,k);
+      words(g,J.co,X,450,{family:SERIF,size:160,ls:-3},k);
+      words(g,J.role,X+6,520,{size:28,weight:400,color:BONE,stagger:.4},S.k(b,.8,2.2,lin)*(k>0?1:0)*Math.min(1,k*3));
+      para(g,J.body,X+6,590,640,{size:26,weight:300,color:DIM},S.k(b,1.2,2.6,lin)*Math.min(1,k*3));
+      if(J.big){ const kk=S.k(b,1.6,3.0,lin)*Math.min(1,k*3); words(g,Math.round(80*out3(kk))+'%',X,880,{family:SERIF,size:130,ls:-3,rise:0,color:'#ff6a50'},kk); words(g,J.bigl,X+8,928,{size:22,color:FAINT},kk); }
+    }
+  };
+}
+
+/* =====================================================================
+   SCENE — the wall: more of the work, one card each
+   ===================================================================== */
+function sceneWall(){
+  const scene=new THREE.Scene(); scene.background=new THREE.Color(0x030304);
+  const cam=new THREE.PerspectiveCamera(30,1,.05,80);
+  const CARDS=[
+    ['LIVE','CreatorLyff','A two-sided marketplace that matches brands with creators.','MERN'],
+    ['TEAM OF FOUR','LCC Opportunity Tracker','Pulls in off-campus openings, lets LCC admins review them, and gives students one place to find them.','job ingestion · admin review · student portal'],
+    ['VOICE AI HACKATHON','EchoSphere','Incident Commander: a real-time voice agent built on Agora Conversational AI, as a team of two.','Agora Conversational AI'],
+    ['AI','Complaint dashboard','Complaint analysis with a dual-engine architecture.','Groq · Next.js · Neon · Prisma'],
+    ['RETAIL','Garment shop POS','Point of sale for a garment shop, with barcode scanning over Wi-Fi.','Next.js · SQLite'],
+    ['HEALTHCARE','Dermatologist funnel','A patient funnel kit for a dermatologist, with PhonePe payments.','Next.js · AWS RDS'],
+    ['BRAND  ·  CO-FOUNDER','Drip Theka','A streetwear label I co-founded and run tech for. Pre-order drops, reserved with a 30% deposit.','Next.js 15 · Neon · Drizzle · Razorpay'],
+    ['BRAND','ZU▲RY','Premium Indian trousers. Cut sharp.','Next.js 15 · Neon · Drizzle · Razorpay · Vercel'],
+    ['SAAS','CoolCliq','A suite of four products: BrandOS, Trendly, 360SMM and AIFUNNEL.','Next.js'],
+    ['HIRING CHALLENGE','Decision Replay','My entry for Wispr Flow’s seven-day hiring challenge.','built in a week']];
+  const CW=1.8, CH=1.2, GAP=2.2, FY=-CH/2-.16, NC=CARDS.length;
+  const cvsW=1080, cvsH=720;
+  const cvs=`in vec3 position; in vec2 uv; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; out vec2 vU; out vec3 vW; void main(){ vU=uv; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
+  const cfs=`in vec2 vU; in vec3 vW; uniform sampler2D tT; uniform float uA,uT,uDim,uSeed,uFloor;
+    void main(){ vec4 t=texture(tT,vU); if(t.a<.01) discard; vec3 c=pow(t.rgb,vec3(2.2))*1.25;
+      float sw=vU.x+vU.y*.35-(fract(uT*.07+uSeed)*3.2-1.1); c+=vec3(1.,.95,.9)*exp(-sw*sw*80.)*.035;
+      if(uDim<.5) c*=exp(-max(uFloor-vW.y,0.)*2.6);
+      o=vec4(c*uDim*uA,t.a*uA); }`;
+  const items=[], geo=new THREE.PlaneGeometry(CW,CH);
+  const row=new THREE.Group(), mrow=new THREE.Group(); scene.add(row,mirrorOf(mrow,FY));
+  CARDS.forEach((d,i)=>{
+    const c=document.createElement('canvas'); c.width=cvsW; c.height=cvsH; const tex=new THREE.CanvasTexture(c); tex.anisotropy=4;
+    const u={tT:{value:tex},uA:{value:0},uT:{value:0},uDim:{value:1},uSeed:{value:i*.37},uFloor:{value:FY}};
+    const m=new THREE.Mesh(geo,raw(cvs,cfs,u,{transparent:true,depthWrite:false}));
+    const mm=new THREE.Mesh(geo,raw(cvs,cfs,{...u,uDim:{value:.16}},{transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));
+    const x=i*GAP; m.position.set(x,0,0); mm.position.set(x,0,0); row.add(m); mrow.add(mm);
+    items.push({d,c,tex,m,mm,x,drawn:false});
+  });
+  function draw(it,i){ const g=it.c.getContext('2d'), w=cvsW, h=cvsH, [tag,title,desc,st]=it.d; g.clearRect(0,0,w,h);
+    rrect(g,4,4,w-8,h-8,34); const gr=g.createLinearGradient(0,0,w,h); gr.addColorStop(0,'rgba(20,20,23,.96)'); gr.addColorStop(1,'rgba(9,9,11,.96)'); g.fillStyle=gr; g.fill();
+    g.strokeStyle='rgba(239,233,223,.20)'; g.lineWidth=3; g.stroke();
+    font(g,{family:MONO,size:24,weight:500,ls:4}); g.fillStyle=tag==='LIVE'?'#ff6a50':'rgba(239,233,223,.5)'; g.fillText(tag,64,96);
+    g.textAlign='right'; g.fillStyle='rgba(239,233,223,.32)'; g.fillText(String(i+1).padStart(2,'0')+' / '+NC,w-64,96); g.textAlign='left';
+    font(g,{family:SERIF,size:title.length>18?76:96,ls:-1}); g.fillStyle=BONE; g.fillText(title,60,232);
+    const ls=wrap(g,desc,w-128,{size:42,weight:300}); font(g,{size:42,weight:300}); g.fillStyle='rgba(239,233,223,.76)'; ls.slice(0,4).forEach((l,k)=>g.fillText(l,64,318+k*58));
+    font(g,{family:MONO,size:24,weight:400,ls:1}); g.fillStyle='rgba(239,233,223,.45)'; g.fillText(st,64,h-64);
+    if('letterSpacing' in g) g.letterSpacing='0px';
+    it.tex.needsUpdate=true; it.drawn=true; }
+  const dp=dust(300,[-6,26,-1,3.5,-6,1],21,.03,.3); scene.add(dp.obj);
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(80,30),raw(VW,`in vec3 vW; void main(){ float n=vn(vW.xz*24.); o=vec4(vec3(.003)*n,.84); }`,{},{transparent:true,depthWrite:false}));
+  floor.rotation.x=-Math.PI/2; floor.position.y=FY; scene.add(floor);
+  const STOPS=[GAP*.5,GAP*2.5,GAP*4.5,GAP*6.5,GAP*8.5];
+  const pos=new THREE.Vector3(), look=new THREE.Vector3();
+  let ghBox=null, camX=0;
+  return {
+    exp:1.05,bloom:.4,
+    beats:[{dur:2.6,hold:2.6},{dur:1.8,hold:3.0},{dur:1.8,hold:3.0},{dur:1.8,hold:3.0},{dur:1.8,hold:4.4}],
+    notes:['Fifty-two projects so far. Some of the others: a creator marketplace and a campus opportunity tracker.','A voice-AI hackathon build and an AI complaint dashboard.','Client builds: a garment shop POS and a dermatologist’s patient funnel.','Two brands: Drip Theka and ZU▲RY.','A SaaS suite and a hiring-challenge entry. Everything else is on GitHub.'],
+    update(S){
+      cam.aspect=cssW/cssH; cam.fov=fitFov(30); const t=S.t;
+      items.forEach((it,i)=>{ if(!it.drawn) draw(it,i); });
+      const b=S.beat; const from=b===0?STOPS[0]-2.4:STOPS[b-1], to=STOPS[b]; camX=lerp(from,to,S.k(b,0,b===0?3.4:1.9,io3));
+      items.forEach((it,i)=>{ const a=clamp((camX+3.4-it.x)/1.4)*clamp(t/.8); const rot=(1-out3(a))*1.1+clamp((camX-it.x)*.06,-.18,.18);
+        for(const m of [it.m,it.mm]){ m.material.uniforms.uA.value=out3(a); m.material.uniforms.uT.value=t; m.rotation.y=rot; m.position.y=(1-out3(a))*-.25; } });
+      dp.scale(cam);
+      pos.set(camX+S.mouse.x*.25,.16+S.mouse.y*.1,5.9); look.set(camX+S.mouse.x*.08,.0,0);
+      cam.position.copy(pos); cam.lookAt(look); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    },
+    render(rt){ R.setRenderTarget(rt); R.render(scene,cam); },
+    text(g,S){
+      const a=S.k(0,.3,1.8,lin)*(1-S.k(1,0,.8,lin));
+      words(g,'And the rest.',140,190,{family:SERIF,size:92,ls:-1.5},a);
+      words(g,'Fifty-two projects so far. A few more of them:',146,244,{size:26,weight:300,color:DIM},S.k(0,.8,2.2,lin)*(1-S.k(1,0,.8,lin)));
+      const e=S.k(4,1.0,2.4,lin);
+      words(g,'Everything else is on GitHub.',140,190,{family:SERIF,size:92,ls:-1.5},e);
+      const w=words(g,'github.com/ParrvLuthra22  →',146,248,{size:26,weight:500,rise:6},S.k(4,1.5,2.7,lin));
+      ghBox=S.beat===4&&S.bt>2.4?[{x:146,y:220,w,h:38,href:'https://github.com/ParrvLuthra22',label:'GitHub profile'}]:null;
+    },
+    link(){ return ghBox; }
+  };
+}
+
+/* =====================================================================
+   Transitions
+   ===================================================================== */
+const TR={
+  scan:{dur:1.7,p:pass(`uniform sampler2D tA,tB; uniform float p,uT; uniform vec2 uRes;
+    void main(){ float e=p*p*(3.-2.*p); float line=1.08-e*1.16; float d=vUv.y-line; float near=exp(-abs(d)*14.);
+      float jit=(h12(vec2(floor(vUv.y*uRes.y*.2),floor(uT*40.)))-.5)*.03*near; vec2 uv=vUv+vec2(jit,0.);
+      vec3 a=texture(tA,uv).rgb*(1.-.5*near);
+      float ca=.006*near; vec3 b=vec3(texture(tB,uv+vec2(ca,0.)).r,texture(tB,uv).g,texture(tB,uv-vec2(ca,0.)).b);
+      float m=smoothstep(-.002,.002,d); vec3 c=mix(a,b,m);
+      c+=vec3(.78,.95,1.)*(exp(-abs(d)*900.)*.9+exp(-abs(d)*60.)*.10);
+      c*=.96+.04*sin(vUv.y*uRes.y*1.2)*near; o=vec4(c,1.); }`,{tA:null,tB:null,p:0,uT:0,uRes:new THREE.Vector2(1,1)})},
+  burn:{dur:2.2,p:pass(`uniform sampler2D tA,tB; uniform float p,uAsp;
+    void main(){ vec2 q=vUv*vec2(uAsp,1.); float n=vUv.x*.78+fbm(q*1.7)*.42+fbm(q*9.)*.07; float thr=p*1.42-.08; float e=n-thr;
+      float m=smoothstep(-.006,.006,e); vec3 b=texture(tB,vUv).rgb, a=texture(tA,vUv).rgb;
+      a*=mix(1.,.08,smoothstep(.07,.0,e)); b*=smoothstep(-.12,-.0,e)*0.+1.-.6*smoothstep(-.10,0.,e); vec3 c=mix(b,a,m);
+      float on=step(.001,p)*step(p,.999); c+=vec3(1.,.29,.11)*exp(-abs(e)*120.)*.85*on+vec3(1.,.86,.72)*exp(-abs(e)*600.)*.9*on;
+      o=vec4(c,1.); }`,{tA:null,tB:null,p:0,uAsp:1})},
+  glitch:{dur:1.3,p:pass(`uniform sampler2D tA,tB; uniform float p,uT; uniform vec2 uRes;
+    void main(){ vec2 uv=vUv; float row=floor(uv.y*22.); float col=floor(uv.x*(3.+floor(h12(vec2(row,3.))*6.)));
+      float thr=h12(vec2(row,col))*.8+.1; float s=step(thr,p);
+      float act=sin(3.14159*p); act*=act; float k=h12(vec2(row,floor(uT*18.)));
+      vec2 off=vec2((k-.5)*.10*act*step(.55,k),0.); float ca=.010*act;
+      vec3 a=vec3(texture(tA,uv+off+vec2(ca,0.)).r,texture(tA,uv+off).g,texture(tA,uv+off-vec2(ca,0.)).b);
+      vec3 b=vec3(texture(tB,uv-off+vec2(ca,0.)).r,texture(tB,uv-off).g,texture(tB,uv-off-vec2(ca,0.)).b);
+      vec3 c=mix(a,b,s);
+      c+=vec3(.8,.95,1.)*act*.07*step(.94,h12(vec2(row*7.,floor(uT*30.))));
+      c*=1.-.22*act*step(.5,fract(uv.y*uRes.y*.25)); o=vec4(c,1.); }`,{tA:null,tB:null,p:0,uT:0,uRes:new THREE.Vector2(1,1)})},
+  ripple:{dur:1.8,p:pass(`uniform sampler2D tA,tB; uniform float p,uAsp;
+    void main(){ vec2 q=(vUv-vec2(.64,.5))*vec2(uAsp,1.); float d=length(q); float sp=p*p*(3.-2.*p); float R=sp*2.2; float e=d-R;
+      float w=exp(-e*e*30.); vec2 dir=d>0.?q/d:vec2(0.); vec2 off=dir*w*.025*sin(e*50.)/vec2(uAsp,1.);
+      vec3 a=texture(tA,vUv+off).rgb*(1.-.35*sp), b=texture(tB,vUv-off*.5).rgb; float m=smoothstep(.015,-.015,e);
+      vec3 c=mix(a,b,m); float on=step(.001,p)*step(p,.999); c+=vec3(1.,.95,.88)*(exp(-e*e*2500.)*.65+w*.04)*on; o=vec4(c,1.); }`,{tA:null,tB:null,p:0,uAsp:1})},
+  pixel:{dur:1.6,p:pass(`uniform sampler2D tA,tB; uniform float p,uAsp; uniform vec2 uRes;
+    void main(){ float k=1.-abs(p*2.-1.); k=k*k*(3.-2.*k); float cells=mix(uRes.y,14.,k); vec2 gq=vec2(cells*uAsp,cells); vec2 id=floor(vUv*gq); vec2 uv=k<.02?vUv:(id+.5)/gq;
+      float r=h12(id); float m=clamp((p-.5)*3.+(r-.5)*1.2*k+.5,0.,1.); m=step(.5,m);
+      vec3 c=mix(texture(tA,uv).rgb,texture(tB,uv).rgb,m); vec2 f=abs(fract(vUv*gq)-.5); c*=1.-.25*k*step(.46,max(f.x,f.y)); o=vec4(c,1.); }`,{tA:null,tB:null,p:0,uAsp:1,uRes:new THREE.Vector2(1,1)})},
+  iris:{dur:1.9,p:pass(`uniform sampler2D tA,tB; uniform float p,uAsp;
+    void main(){ vec2 q=(vUv-vec2(.5,.45))*vec2(uAsp,1.); float d=length(q); float sp=p*p*(3.-2.*p); float R=sp*1.25; float e=d-R;
+      float m=smoothstep(.005,-.005,e); vec3 a=texture(tA,vUv).rgb*(1.-.6*sp), b=texture(tB,vUv).rgb; vec3 c=mix(a,b,m);
+      float on=step(.001,p)*step(p,.999); c+=vec3(1.,.29,.11)*exp(-abs(e)*80.)*.55*on+vec3(1.,.9,.8)*exp(-abs(e)*700.)*.8*on; o=vec4(c,1.); }`,{tA:null,tB:null,p:0,uAsp:1})},
+  slide:{dur:1.5,p:pass(`uniform sampler2D tA,tB; uniform float p;
+    void main(){ float e=p<.5?4.*p*p*p:1.-pow(-2.*p+2.,3.)/2.; float v=sin(3.14159*p); vec3 c=vec3(0.);
+      for(int i=0;i<8;i++){ float s=e-float(i)*.0028*v; vec2 ua=vUv+vec2(s,0.); vec3 col=ua.x<1.?texture(tA,ua).rgb:texture(tB,ua-vec2(1.,0.)).rgb; c+=col; }
+      c/=8.; float seam=vUv.x-(1.-e); c+=vec3(1.,.95,.9)*exp(-seam*seam*20000.)*v*.6; o=vec4(c,1.); }`,{tA:null,tB:null,p:0})}
+};
+const copy=pass(`uniform sampler2D tA; void main(){ o=vec4(texture(tA,vUv).rgb,1.); }`,{tA:null});
+
+/* =====================================================================
+   Deck
+   ===================================================================== */
+const scenes=[sceneIntro(),sceneDrishti(),sceneVantage(),sceneVesper(),sceneAgents(),sceneUpsosh(),sceneExperience(),sceneWall(),sceneClose()];
+const enterWith=[null,'scan','glitch','ripple','pixel','iris','slide','scan','burn'];
+const CHAPTERS=['Intro','Drishti','Vantage','Vesper and Friday','MMAS and Anvil','upSosh','Experience','More work','Contact'];
+const st=scenes.map(()=>({beat:0,bt:0,t:0}));
+let cur=0, trans=null, playing=true, ended=false, clock=0, touched=false;
+const mouse={x:0,y:0,tx:0,ty:0};
+
+function S_for(i,dt){ const s=st[i]; return {t:s.t,dt,beat:s.beat,bt:s.bt,mouse,
+  k(b,a,c,e=io3){ if(s.beat>b) return 1; if(s.beat<b) return 0; return e(clamp((s.bt-a)/(c-a))); }}; }
+
+const bar=$('#bar'); bar.innerHTML=scenes.map((s,i)=>`<button type="button" style="flex:${s.beats.length}" data-t="${i+1}  ${CHAPTERS[i]}" aria-label="Go to ${CHAPTERS[i]}"><i><b></b></i></button>`).join('');
+const fills=[...bar.querySelectorAll('b')];
+[...bar.querySelectorAll('button')].forEach((b,i)=>b.addEventListener('click',e=>{ e.stopPropagation(); interact(); goTo(i); if(e.detail>0) b.blur(); }));
+function updateBar(){ scenes.forEach((s,i)=>{ let f=0; if(i<cur) f=1; else if(i===cur){ const b=s.beats[st[i].beat]; const span=b.hold===Infinity?b.dur:b.dur+b.hold; f=(st[i].beat+clamp(st[i].bt/span))/s.beats.length; } if(trans&&i===trans.to) f=0; fills[i].style.transform=`scaleX(${f})`; }); }
+
+function reset(i){ st[i]={beat:0,bt:0,t:0}; }
+function next(){
+  if(trans){ trans.p=trans.dur; return; }
+  const s=scenes[cur], z=st[cur];
+  if(z.beat<s.beats.length-1){ z.beat++; z.bt=0; }
+  else if(cur<scenes.length-1){ reset(cur+1); trans={from:cur,to:cur+1,p:0,dur:TR[enterWith[cur+1]].dur,type:enterWith[cur+1]}; }
+  refreshUI();
+}
+function prev(){
+  if(trans){ cur=trans.from; trans=null; }
+  const z=st[cur];
+  if(z.beat>0){ z.beat--; z.bt=scenes[cur].beats[z.beat].dur; }
+  else if(cur>0){ cur--; const s=scenes[cur]; st[cur].beat=s.beats.length-1; st[cur].bt=s.beats[st[cur].beat].dur; }
+  ended=false; refreshUI();
+}
+function goTo(i){
+  if(trans){ cur=trans.to; trans=null; }
+  ended=false;
+  if(i===cur){ reset(i); refreshUI(); return; }
+  reset(i); const type=enterWith[i]||'scan'; trans={from:cur,to:i,p:0,dur:TR[type].dur,type}; refreshUI();
+}
+function restart(){ trans=null; cur=0; scenes.forEach((_,i)=>reset(i)); ended=false; playing=true; refreshUI(); }
+function refreshUI(){
+  const s=scenes[cur], z=st[cur];
+  const n=$('#notes'); n.innerHTML=''; n.append(document.createTextNode(s.notes[z.beat]||'')); const sm=document.createElement('small'); sm.textContent=`${CHAPTERS[cur]}  ·  scene ${cur+1} of ${scenes.length}, step ${z.beat+1} of ${s.beats.length}  ·  ← → move  ·  1–9 jump  ·  Space pause  ·  N notes  ·  R restart`; n.append(sm);
+  $('#paused').style.opacity=playing||ended?0:1;
+}
+
+function frame(dt){
+  clock+=dt;
+  mouse.x+=(mouse.tx-mouse.x)*Math.min(1,dt*2.5); mouse.y+=(mouse.ty-mouse.y)*Math.min(1,dt*2.5);
+  const adv=i=>{ st[i].t+=dt; st[i].bt+=dt; };
+  if(trans){ adv(trans.from); adv(trans.to); trans.p+=dt; if(trans.p>=trans.dur){ cur=trans.to; trans=null; refreshUI(); } }
+  else { adv(cur); const s=scenes[cur], z=st[cur], b=s.beats[z.beat];
+    if(playing&&z.bt>b.dur+b.hold) next();
+    ended=(cur===scenes.length-1&&z.beat===s.beats.length-1&&z.bt>b.dur*.8);
+  }
+  const slots=trans?[trans.from,trans.to]:[cur];
+  slots.forEach((i,slot)=>{
+    const sc=scenes[i], S=S_for(i,dt);
+    sc.update(S);
+    R.setRenderTarget(hdr[slot]); R.setClearColor(0x000000,1); R.clear(); sc.render(hdr[slot]);
+    bloom(hdr[slot]);
+    const L=layers[slot], g=L.begin(); sc.text(g,S); L.tex.needsUpdate=true;
+    Object.assign(post.u,{}); post.u.tC.value=hdr[slot].texture; post.u.tB.value=bC.texture; post.u.tT.value=L.tex;
+    post.u.uExp.value=sc.exp; post.u.uBloom.value=sc.bloom; post.u.uTime.value=clock; post.u.uRes.value.set(W,H);
+    post.render(ldr[slot]);
+  });
+  if(trans){ const T=TR[trans.type].p; T.u.tA.value=ldr[0].texture; T.u.tB.value=ldr[1].texture; T.u.p.value=clamp(trans.p/trans.dur);
+    if(T.u.uT) T.u.uT.value=clock; if(T.u.uRes) T.u.uRes.value.set(W,H); if(T.u.uAsp) T.u.uAsp.value=W/H; T.render(null); }
+  else { copy.u.tA.value=ldr[0].texture; copy.render(null); }
+  // UI chrome
+  updateBar();
+  showLinks((!trans&&scenes[cur].link&&scenes[cur].link())||[]);
+  $('#replay').style.display=ended&&!trans?'block':'none';
+}
+
+const linkBox=$('#links'), linkEls=[];
+function showLinks(list){
+  while(linkEls.length<list.length){ const a=document.createElement('a'); a.target='_blank'; a.rel='noopener'; linkBox.append(a); linkEls.push(a); }
+  linkEls.forEach((a,i)=>{ const l=list[i]; if(!l){ a.style.display='none'; return; }
+    if(a.getAttribute('href')!==l.href){ a.href=l.href; a.textContent=l.label; a.setAttribute('aria-label',l.label); if(l.href.startsWith('mailto:')) a.removeAttribute('target'); else a.target='_blank'; }
+    a.style.display='block'; a.style.left=(stage.ox+l.x*stage.s)+'px'; a.style.top=(stage.oy+l.y*stage.s)+'px'; a.style.width=(l.w*stage.s)+'px'; a.style.height=(l.h*stage.s)+'px'; });
+}
+function resize(){
+  cssW=innerWidth; cssH=innerHeight;
+  DPR=Math.min(devicePixelRatio||1,cssW*cssH>2.4e6?1:dprCap);
+  R.setPixelRatio(DPR); R.setSize(cssW,cssH,false);
+  W=Math.round(cssW*DPR); H=Math.round(cssH*DPR);
+  stage.s=Math.min(cssW/1920,cssH/1080); stage.ox=(cssW-1920*stage.s)/2; stage.oy=(cssH-1080*stage.s)/2;
+  buildTargets();
+}
+addEventListener('resize',resize);
+const interact=()=>{ if(!touched){ touched=true; setTimeout(()=>$('#hint').style.opacity=0,2500); } };
+canvas.addEventListener('click',()=>{ interact(); if(ended) return; next(); });
+addEventListener('keydown',e=>{
+  if(e.target.closest&&e.target.closest('a,button')&&(e.key==='Enter'||e.key===' ')) return;
+  if(['ArrowRight','PageDown','Enter'].includes(e.key)){ interact(); next(); e.preventDefault(); }
+  else if(['ArrowLeft','PageUp'].includes(e.key)){ interact(); prev(); e.preventDefault(); }
+  else if(e.key===' '){ interact(); playing=!playing; refreshUI(); e.preventDefault(); }
+  else if(e.key==='n'||e.key==='N'){ const n=$('#notes'); n.style.display=n.style.display==='block'?'none':'block'; }
+  else if(e.key==='r'||e.key==='R'||e.key==='Home'){ restart(); }
+  else if(/^[1-9]$/.test(e.key)&&+e.key<=scenes.length){ interact(); goTo(+e.key-1); }
+});
+addEventListener('pointermove',e=>{ mouse.tx=(e.clientX/cssW*2-1); mouse.ty=-(e.clientY/cssH*2-1); });
+$('#replay').addEventListener('click',e=>{ e.stopPropagation(); restart(); });
+
+/* test hooks */
+window.__deck={manual:false,go(i,beat=0,bt=0,t){ trans=null; cur=i; st[i]={beat,bt,t:t??bt+beat*3}; refreshUI(); },
+  trans(i,p){ cur=i-1; st[i-1].t+=0; reset(i); trans={from:i-1,to:i,p:p*TR[enterWith[i]].dur,dur:TR[enterWith[i]].dur,type:enterWith[i]}; },
+  step(dt){ frame(dt); }, get state(){ return {cur,trans:!!trans,...st[cur]}; }};
+
+if(matchMedia('(pointer:coarse)').matches) $('#hint').textContent=innerHeight>innerWidth?'Tap to skip ahead · Turn your phone sideways for the full view':'Tap to skip ahead';
+resize();
+const loadFonts=Promise.race([Promise.all([`176px ${SERIF}`,`italic 44px ${SERIF}`,`300 36px ${SANS}`,`500 28px ${SANS}`,`500 13px ${MONO}`].map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,3500))]);
+loadFonts.then(()=>{
+  refreshUI();
+  let last=performance.now();
+  const loop=now=>{ const raw_=(now-last)/1000, dt=Math.min(.05,raw_); last=now;
+    ema+=(raw_-ema)*.05; if(ema>.03&&DPR>1){ if((slowFor+=raw_)>1.5){ dprCap=1; resize(); slowFor=0; } } else slowFor=0; if(!window.__deck.manual) frame(dt); requestAnimationFrame(loop); };
+  frame(0); requestAnimationFrame(loop);
+  setTimeout(()=>{ $('#load').style.opacity=0; setTimeout(()=>$('#load').remove(),1000); },120);
+});
+}
+</script>
+</body>
+</html>
