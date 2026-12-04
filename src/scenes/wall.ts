@@ -1,9 +1,10 @@
 import { AdditiveBlending, CanvasTexture, Color, DoubleSide, Group, Mesh, PerspectiveCamera, PlaneGeometry, Scene, Vector3 } from "three";
-import { notes, scenes, wallProjects } from "@/content";
+import { notes, scenes, ui, wallProjects } from "@/content";
+import { deckActions } from "@/engine/actions";
 import { dust, mirrorOf, VW } from "@/engine/helpers";
 import { clamp, io3, lerp, lin, out3 } from "@/engine/math";
 import { BONE, DIM, FONT, font, rrect, words, wrap } from "@/engine/text";
-import type { SceneFactory, StageLink } from "@/engine/types";
+import type { ExploreTarget, SceneFactory, StageLink } from "@/engine/types";
 
 /* SCENE: the wall, more of the work, one card each. Unchanged from legacy except card timing (see below). */
 export const createWall: SceneFactory = (ctx) => {
@@ -114,6 +115,21 @@ export const createWall: SceneFactory = (ctx) => {
     look = new Vector3();
   let ghBox: StageLink[] | null = null,
     camX = 0;
+  /* ---- Explore mode: each card opens its project's panel ---- */
+  let hl = -1;
+  const targets: ExploreTarget[] = items.map((it, i) => {
+    const p = wallProjects[i];
+    return {
+      id: p.slug,
+      hit: it.m,
+      anchor: (out) => it.m.localToWorld(out.set(CW / 2 + 0.05, 0.3, 0)),
+      info: () => ({
+        title: p.title,
+        body: `${p.oneLiner}\n\n${p.wall.footer}`,
+        action: { label: ui.explore.openProject, run: () => deckActions.openProject(p.slug) },
+      }),
+    };
+  });
   return {
     key: "wall",
     exp: 1.05,
@@ -126,6 +142,15 @@ export const createWall: SceneFactory = (ctx) => {
       { dur: 1.8, hold: 4.4 },
     ],
     notes: notes.wall,
+    explore: {
+      cam,
+      pivot: (out) => out.set(camX, 0, 0),
+      limits: () => ({ minDist: 2.2, maxDist: 9, minPolar: 0.95, maxPolar: 1.75, minAzimuth: -1.1, maxAzimuth: 1.1, floorY: FY + 0.12 }),
+      targets: () => targets.filter((_, i) => items[i].m.material.uniforms.uA.value > 0.5),
+      highlight(id) {
+        hl = id === null ? -1 : targets.findIndex((t) => t.id === id);
+      },
+    },
     update(S) {
       cam.aspect = stage.cssW / stage.cssH;
       cam.fov = ctx.fitFov(30);
@@ -137,7 +162,8 @@ export const createWall: SceneFactory = (ctx) => {
       const from = b === 0 ? STOPS[0] - 2.4 : STOPS[b - 1],
         to = STOPS[b];
       camX = lerp(from, to, S.k(b, 0, b === 0 ? 3.4 : 1.9, io3));
-      items.forEach((it) => {
+      items.forEach((it, i) => {
+        it.m.material.uniforms.uDim.value = i === hl ? 1.35 : 1;
         const a = clamp((camX + 3.4 - it.x) / 1.4) * clamp(S.t / 0.8);
         const rot = (1 - out3(a)) * 1.1 + clamp((camX - it.x) * 0.06, -0.18, 0.18);
         for (const m of [it.m, it.mm]) {

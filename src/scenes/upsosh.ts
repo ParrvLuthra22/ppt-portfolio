@@ -1,9 +1,10 @@
-import { AdditiveBlending, Color, CylinderGeometry, Mesh, PerspectiveCamera, PlaneGeometry, Scene, Vector3 } from "three";
+import { AdditiveBlending, Color, CylinderGeometry, Mesh, PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, Vector3 } from "three";
 import { notes, scenes, SEP, ui, upsosh } from "@/content";
-import { aimOffset, dust, points, VW } from "@/engine/helpers";
+import { deckActions } from "@/engine/actions";
+import { aimOffset, dust, points, proxy, VW } from "@/engine/helpers";
 import { io3, lerp, lin, out3 } from "@/engine/math";
 import { BONE, DIM, FAINT, FONT, RED, demoTag, eyebrow, font, para, rrect, scrim, words } from "@/engine/text";
-import type { SceneFactory } from "@/engine/types";
+import type { ExploreTarget, SceneFactory } from "@/engine/types";
 
 /* SCENE: upSosh, a city at night and the small events in it. Unchanged from legacy. */
 export const createUpsosh: SceneFactory = (ctx) => {
@@ -68,6 +69,25 @@ export const createUpsosh: SceneFactory = (ctx) => {
     aim = new Vector3(),
     tops3 = PINS.map(() => new Vector3());
   const pinOn = new Array<number>(6).fill(0);
+  /* ---- Explore mode: the pins (drawn as points, so raycast proxy spheres at their tops) ---- */
+  let hl = -1;
+  const hitG = ctx.track(new SphereGeometry(0.4, 16, 12));
+  const pinHits = PINS.map(() => {
+    const m = proxy(hitG);
+    scene.add(m);
+    return m;
+  });
+  const targets: ExploreTarget[] = PINS.map((p, i) => ({
+    id: `pin-${i}`,
+    hit: pinHits[i],
+    anchor: (out) => out.set(tops3[i].x + 0.3, tops3[i].y, tops3[i].z),
+    info: () => ({
+      title: p.label,
+      body: upsosh.hotspots.pin.body,
+      demo: upsosh.hotspots.pin.demo,
+      action: { label: ui.explore.book, run: () => deckActions.openBooking(p.label) },
+    }),
+  }));
   const titleLine = `${upsosh.oneLiner} ${upsosh.facts[0]}`;
   const stackLine = upsosh.stack.join(SEP);
   return {
@@ -80,6 +100,15 @@ export const createUpsosh: SceneFactory = (ctx) => {
       { dur: 3.2, hold: 4.6 },
     ],
     notes: notes.upsosh,
+    explore: {
+      cam,
+      pivot: (out) => out.set(0, 0, -0.2),
+      limits: () => ({ minDist: 4, maxDist: 20, minPolar: 0.12, maxPolar: 1.2, floorY: 0.5 }),
+      targets: () => targets.filter((_, i) => pinOn[i] > 0.5),
+      highlight(id) {
+        hl = id === null ? -1 : +id.slice(4);
+      },
+    },
     update(S) {
       cam.aspect = stage.cssW / stage.cssH;
       cam.fov = ctx.fitFov(34);
@@ -98,6 +127,12 @@ export const createUpsosh: SceneFactory = (ctx) => {
         tops.pos[i * 3 + 1] = tops3[i].y;
         tops.pos[i * 3 + 2] = tops3[i].z;
         tops.a[i] = a * (0.7 + 0.3 * Math.sin(t * 3 + i));
+        if (i === hl) {
+          beams[i].u.uA.value *= 2;
+          tops.a[i] *= 1.6;
+        }
+        pinHits[i].position.copy(tops3[i]);
+        pinHits[i].updateMatrixWorld();
       }
       tops.dirty();
       tops.scale(cam);
