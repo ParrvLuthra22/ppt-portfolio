@@ -317,7 +317,13 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     if (el && dm) {
       const [x, y] = dm.dock();
       el.style.transform = `translate3d(${Math.round(stage.ox + x * stage.s)}px, ${Math.round(stage.oy + y * stage.s)}px, 0)`;
-      el.style.setProperty("--s", stage.s.toFixed(4));
+      // the stage mapping, for anything a demo pins to the window in stage units
+      const root = el.parentElement;
+      if (root) {
+        root.style.setProperty("--s", stage.s.toFixed(4));
+        root.style.setProperty("--ox", `${Math.round(stage.ox)}px`);
+        root.style.setProperty("--oy", `${Math.round(stage.oy)}px`);
+      }
     }
   }
   /** D: put the keyboard in the demo. */
@@ -419,11 +425,23 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     if (!deckStore.get().touched) deckStore.set({ touched: true });
   };
   const toggleMode = () => setMode(mode === "scroll" ? "play" : "scroll");
+  /** Was a demo in use when this click began? (Focus has left it by the time the click lands.) */
+  let demoAtDown = false;
+  const onDown = () => {
+    demoAtDown = demoEngaged;
+  };
   const onClick = (e: MouseEvent) => {
     if (explore.held) return; // Explore handles its own pointer input
     interact();
-    // a mini-demo can claim clicks on the canvas (a Vantage span)
-    if (deckStore.get().demo && scenes[deck.cur].demo?.click?.(e.clientX, e.clientY)) return;
+    if (deckStore.get().demo) {
+      // a mini-demo can claim clicks on the canvas (a Vantage span)
+      if (scenes[deck.cur].demo?.click?.(e.clientX, e.clientY)) {
+        focusDemo();
+        return;
+      }
+      // a click beside a demo in use just leaves it, rather than moving the film on
+      if (demoAtDown) return;
+    }
     if (deck.ended) return;
     stepBeat(1);
   };
@@ -495,6 +513,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     mouse.tx = (e.clientX / stage.cssW) * 2 - 1;
     mouse.ty = -((e.clientY / stage.cssH) * 2 - 1);
   };
+  canvas.addEventListener("pointerdown", onDown);
   canvas.addEventListener("click", onClick);
   addEventListener("keydown", onKey);
   addEventListener("pointermove", onMove);
@@ -570,6 +589,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
       disposed = true;
       clearTimeout(fadeTimer);
       stopLoop?.();
+      canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("click", onClick);
       removeEventListener("keydown", onKey);
       removeEventListener("pointermove", onMove);

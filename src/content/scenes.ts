@@ -1,3 +1,4 @@
+import { trace } from "@/demos/vantage/trace";
 import { jobs } from "./experience";
 import { profile } from "./profile";
 import { anvil, drishti, mmas, vantage, vesper } from "./projects";
@@ -54,30 +55,13 @@ export const scenes = {
     failureLines: ["When a tool fails, you see where,", "and what the agent did next."],
     demo: {
       demo: true,
-      /** One agent run; s/e are seconds on the trace timeline. k=1 marks the failing span. */
-      spans: [
-        { s: 0, e: 11.8, label: "agent.run", k: 0 },
-        { s: 0.25, e: 1.6, label: "llm · plan", k: 0 },
-        { s: 1.7, e: 3.5, label: "tool · search_docs", k: 0 },
-        { s: 3.6, e: 5.1, label: "llm · read results", k: 0 },
-        { s: 5.2, e: 8.0, label: "tool · fetch_url", k: 1 },
-        { s: 8.1, e: 9.2, label: "tool · fetch_url · retry", k: 0 },
-        { s: 9.3, e: 11.8, label: "llm · answer", k: 0 },
-      ],
+      /** The agent run the film plays; every number lives in src/demos/vantage/trace.ts. */
+      trace,
       timeoutPrefix: "timeout",
       /** Explore-mode card line: how long a span took. */
       durationLine: (seconds: number, failed: boolean) => `${seconds.toFixed(1)} s${failed ? "  ·  timeout" : ""}`,
       pending: "…",
       secondsUnit: "s",
-      eval: {
-        title: "EVAL  ·  RUN 0412",
-        rows: [
-          { label: "task success", value: "pass", alert: false },
-          { label: "faithfulness", value: "0.82", alert: false },
-          { label: "tool errors", value: "1, recovered", alert: true },
-          { label: "latency", value: "11.8 s", alert: false },
-        ],
-      },
     },
     sdkName: vantage.stats[1].value,
   },

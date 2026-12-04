@@ -9,9 +9,13 @@ import {
   Mesh,
   PerspectiveCamera,
   PlaneGeometry,
+  Raycaster,
   Scene,
+  Vector2,
   Vector3,
 } from "three";
+import { vantageLive } from "@/demos/vantage/state";
+import { FAIL_AFTER, type Span, type Trace } from "@/demos/vantage/trace";
 import { notes, scenes, ui, vantage } from "@/content";
 import { aimOffset, dust, mirrorOf, VW } from "@/engine/helpers";
 import { clamp, io3, lin, out3 } from "@/engine/math";
@@ -30,19 +34,18 @@ export const createVantage: SceneFactory = (ctx) => {
     X0 = (-12 * SX) / 2,
     ROWZ = 0.62,
     FLOOR = 0;
-  const spans = demo.spans;
-  const N = spans.length,
+  /* The run on screen: the film's, or the demo's replay. Rows a run doesn't have are parked off the timeline. */
+  let tr: Trace = demo.trace;
+  const NONE: Span = { label: "", s: 99, e: 99.001, k: 0, input: null, output: null };
+  const spanAt = (i: number): Span => tr.spans[i] ?? NONE;
+  const N = tr.spans.length,
     zOf = (i: number) => (i - (N - 1)) * ROWZ;
   const geo = ctx.track(new BoxGeometry(1, 1, 1));
   geo.translate(0.5, 0.5, 0);
   const aStart = new Float32Array(N),
     aLen = new Float32Array(N),
     aK = new Float32Array(N);
-  spans.forEach((s, i) => {
-    aStart[i] = s.s;
-    aLen[i] = s.e - s.s;
-    aK[i] = s.k;
-  });
+
   const vs = `in vec3 position,normal; in mat4 instanceMatrix; in float aStart,aLen,aK; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; uniform float uHead,uHi;
     out vec3 vN,vL,vW; out float vK,vF,vHi; void main(){ vHi=float(gl_InstanceID)==uHi?1.:0.; float f=clamp((uHead-aStart)/aLen,0.,1.); vec3 p=position; p.x*=f; vec4 w=modelMatrix*instanceMatrix*vec4(p,1.); vW=w.xyz; vN=normal; vL=position; vK=aK; vF=f; gl_Position=projectionMatrix*viewMatrix*w; }`;
   const fs = `in vec3 vN,vL,vW; in float vK,vF,vHi; uniform float uT,uDim,uFail,uFloor; uniform vec3 uCam;
@@ -73,12 +76,28 @@ export const createVantage: SceneFactory = (ctx) => {
   const bars = new InstancedMesh(geo, mats[0], N),
     mbars = new InstancedMesh(g2, mats[1], N);
   const m4 = new Matrix4();
-  // instance matrix maps local x in [0,1] to [start, end] in world; the shader shortens it to the playhead
-  spans.forEach((s, i) => {
-    m4.makeScale(SX * (s.e - s.s), 0.16, 0.32).setPosition(X0 + s.s * SX, FLOOR, zOf(i));
-    bars.setMatrixAt(i, m4);
-    mbars.setMatrixAt(i, m4);
-  });
+  /** Lay the run out: per-instance start, length and failure, and each bar's span of the timeline. */
+  function layout(): void {
+    for (let i = 0; i < N; i++) {
+      const s = spanAt(i);
+      aStart[i] = s.s;
+      aLen[i] = s.e - s.s;
+      aK[i] = s.k;
+      // instance matrix maps local x in [0,1] to [start, end] in world; the shader shortens it to the playhead
+      m4.makeScale(SX * (s.e - s.s), 0.16, 0.32).setPosition(X0 + s.s * SX, FLOOR, zOf(i));
+      bars.setMatrixAt(i, m4);
+      mbars.setMatrixAt(i, m4);
+    }
+    for (const g of [geo, g2]) for (const k of ["aStart", "aLen", "aK"]) g.getAttribute(k).needsUpdate = true;
+    bars.instanceMatrix.needsUpdate = mbars.instanceMatrix.needsUpdate = true;
+    bars.boundingSphere = mbars.boundingSphere = null; // raycasts recompute them
+  }
+  layout();
+  function showTrace(next: Trace): void {
+    if (next === tr) return;
+    tr = next;
+    layout();
+  }
   bars.frustumCulled = mbars.frustumCulled = false;
   scene.add(bars, mirrorOf(mbars, FLOOR));
   // floor: time ticks every second, faint lanes
@@ -144,17 +163,27 @@ export const createVantage: SceneFactory = (ctx) => {
   ] as const;
   /* ---- Explore mode: one hotspot per span that has started playing ---- */
   const spots: Readonly<Record<string, { body: string }>> = vantage.hotspots;
-  const targets: ExploreTarget[] = spans.map((sp, i) => ({
+  const targets: ExploreTarget[] = tr.spans.map((_, i) => ({
     id: `span-${i}`,
     hit: bars,
     instanceId: i,
-    anchor: (out) => out.copy(toW(Math.min(sp.e, Math.max(head, sp.s)) + 0.1, 0.1, i)), // just past the bar's end
-    info: () => ({
-      title: sp.label,
-      body: `${demo.durationLine(sp.e - sp.s, sp.k === 1)}\n${spots[sp.label]?.body ?? ""}`,
-      demo: true,
-    }),
+    anchor: (out) => out.copy(toW(Math.min(spanAt(i).e, Math.max(head, spanAt(i).s)) + 0.1, 0.1, i)), // just past the bar's end
+    info: () => {
+      const sp = spanAt(i);
+      return { title: sp.label, body: `${demo.durationLine(sp.e - sp.s, sp.k === 1)}\n${spots[sp.label]?.body ?? ""}`, demo: true };
+    },
   }));
+  /* ---- the trace demo: scrub, inspect a span, replay with the fix ---- */
+  let exploreHl = -1,
+    sideA = 0;
+  const ray = new Raycaster(),
+    ndc = new Vector2(),
+    frontMid = new Vector3();
+  /** The failing call turns red a second in; a run without one never does. */
+  const failAt = () => {
+    const f = tr.spans.find((s) => s?.k === 1);
+    return f ? f.s + FAIL_AFTER : Infinity;
+  };
   const fmt = (x: number, d: number) => `${x.toFixed(d)} ${demo.secondsUnit}`;
 
   return {
@@ -165,14 +194,32 @@ export const createVantage: SceneFactory = (ctx) => {
     notes: notes.vantage,
     // under the stats stack (3 rows from y 430)
     pill: { slug: vantage.slug, x: 1332, y: 722, delay: 1.8 },
+    demo: {
+      id: "vantage",
+      // once the trace has finished and the stats are in, and in Explore mode
+      shown: (beat, bt, exploring) => exploring || (beat === beats.length - 1 && bt >= 1.8),
+      dock() {
+        // under the front row of the trace, kept on screen
+        const [x, y] = ctx.project(cam, frontMid.copy(toW(tr.end / 2, 0, N - 1)));
+        return [clamp(x, 420, 1500), clamp(y + 70, 200, 930)];
+      },
+      click(x, y) {
+        // a click on a span that has started opens its card
+        ndc.set((x / stage.cssW) * 2 - 1, -(y / stage.cssH) * 2 + 1);
+        ray.setFromCamera(ndc, cam);
+        const hit = ray.intersectObject(bars, false).find((h) => h.instanceId !== undefined && tr.spans[h.instanceId] && head > spanAt(h.instanceId).s);
+        if (!hit || hit.instanceId === undefined) return false;
+        vantageLive.set({ selected: hit.instanceId, touched: true });
+        return true;
+      },
+    },
     explore: {
       cam,
       pivot: (out) => out.set(0, 0.3, zOf(3)),
       limits: () => ({ minDist: 2.2, maxDist: 11, minPolar: 0.2, maxPolar: 1.4, floorY: 0.2 }),
-      targets: () => targets.filter((_, i) => head > spans[i].s + 0.05),
+      targets: () => targets.filter((_, i) => head > spanAt(i).s + 0.05),
       highlight(id) {
-        const i = id === null ? -1 : targets.findIndex((t) => t.id === id);
-        for (const m of mats) m.uniforms.uHi.value = i;
+        exploreHl = id === null ? -1 : targets.findIndex((t) => t.id === id);
       },
       syncCamera() {
         for (const m of mats) m.uniforms.uCam.value.copy(cam.position);
@@ -182,10 +229,16 @@ export const createVantage: SceneFactory = (ctx) => {
       cam.aspect = stage.cssW / stage.cssH;
       cam.fov = ctx.fitFov(32);
       const t = S.at; // ambient; entry fades use the shot clock S.t
-      head = S.k(0, 0.3, 4.8, lin) * 5.0 + S.k(1, 0, 3.0, lin) * 4.2 + S.k(2, 0, 1.4, out3) * 2.6;
-      const fail = clamp((head - 6.2) / 0.4) * (1 - S.k(3, 0, 1.5, lin) * 0.4);
+      const lv = vantageLive.get();
+      showTrace(lv.trace);
+      // the demo's playhead, or the film's
+      head = lv.head ?? S.k(0, 0.3, 4.8, lin) * 5.0 + S.k(1, 0, 3.0, lin) * 4.2 + S.k(2, 0, 1.4, out3) * 2.6;
+      const fail = clamp((head - failAt()) / 0.4) * (1 - S.k(3, 0, 1.5, lin) * 0.4);
+      // once the demo is in use its cards take the right-hand column
+      sideA += ((lv.touched ? 1 : 0) - sideA) * Math.min(1, S.dt * 6);
       for (const m of mats) {
         const u = m.uniforms;
+        u.uHi.value = exploreHl >= 0 ? exploreHl : (lv.selected ?? -1);
         u.uHead.value = head;
         u.uT.value = t;
         u.uFail.value = fail;
@@ -224,11 +277,12 @@ export const createVantage: SceneFactory = (ctx) => {
       // span labels, projected
       font(g, { family: FONT.mono, size: 15, weight: 500 });
       const lab = clamp(t / 1.2) * (1 - S.k(3, 0, 1, lin) * 0.6);
-      spans.forEach((s, i) => {
+      for (let i = 0; i < N; i++) {
+        const s = spanAt(i);
         const f = clamp((head - s.s) / 0.35);
-        if (f <= 0) return;
+        if (f <= 0) continue;
         const p = ctx.project(cam, toW(s.s, 0.24, i));
-        const isF = s.k === 1 && head > 6.2;
+        const isF = s.k === 1 && head > failAt();
         g.globalAlpha = f * lab;
         g.fillStyle = isF ? "#ff6a50" : "rgba(239,233,223,.78)";
         g.fillText(s.label, p[0], p[1]);
@@ -248,12 +302,12 @@ export const createVantage: SceneFactory = (ctx) => {
           g.fillText(txt, q[0], q[1]);
           g.textAlign = "left";
         }
-      });
+      }
       g.globalAlpha = 1;
-      // eval card, beat 2
-      const ev = S.k(2, 0.9, 2.0, lin) * (1 - S.k(3, 0, 0.8, lin));
+      // eval card, beat 2 (the demo shows its own, live)
+      const ev = S.k(2, 0.9, 2.0, lin) * (1 - S.k(3, 0, 0.8, lin)) * (1 - sideA);
       if (ev > 0) {
-        const p = ctx.project(cam, toW(11.8, 0.55, 0));
+        const p = ctx.project(cam, toW(tr.end, 0.55, 0));
         const x = p[0] + 28,
           y = p[1] - 40,
           w = 330,
@@ -267,11 +321,11 @@ export const createVantage: SceneFactory = (ctx) => {
         g.stroke();
         font(g, { family: FONT.mono, size: 13, weight: 500, ls: 2 });
         g.fillStyle = FAINT;
-        g.fillText(demo.eval.title, x + 20, y + 32);
+        g.fillText(tr.eval.title, x + 20, y + 32);
         demoTag(g, ui.demoLabel, x + w - 20, y + 32, ev, "right");
         g.globalAlpha = ev;
         font(g, { family: FONT.mono, size: 15, weight: 400 });
-        demo.eval.rows.forEach((r, i) => {
+        tr.eval.rows.forEach((r, i) => {
           const yy = y + 70 + i * 32;
           g.fillStyle = DIM;
           g.fillText(r.label, x + 20, yy);
@@ -288,7 +342,7 @@ export const createVantage: SceneFactory = (ctx) => {
       const c0 = S.k(0, 0.5, 2.4, lin) * (1 - S.k(1, 0, 0.6, lin)),
         c1 = S.k(1, 0.6, 2.2, lin) * (1 - S.k(2, 0, 0.6, lin)),
         c2 = S.k(2, 0.3, 1.9, lin) * (1 - S.k(3, 0, 0.6, lin)),
-        c3 = S.k(3, 0.3, 1.8, lin);
+        c3 = S.k(3, 0.3, 1.8, lin) * (1 - sideA);
       scrim(g, "right", Math.max(c0, c1, c2, c3));
       eyebrow(g, vantage.eyebrow, X, 250, Math.max(c0, c1, c2, c3));
       words(g, vantage.title, X, 340, { family: FONT.serif, size: 104, ls: -1.5 }, Math.max(c0, c1, c2, c3));
