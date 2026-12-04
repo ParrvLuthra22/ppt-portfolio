@@ -20,6 +20,9 @@ export interface ChapterInfo {
   beats: number;
 }
 
+/** The scripted mini-demos (P08). */
+export type DemoId = "vesper" | "vantage" | "upsosh";
+
 /** Scroll: the page scroll drives the film. Play: the film autoplays as in legacy, and the scroll follows. */
 export type DeckMode = "scroll" | "play";
 
@@ -60,6 +63,10 @@ export interface DeckSnapshot {
   pillOn: boolean;
   /** A project panel is open over the film. */
   panelOpen: boolean;
+  /** The mini-demo offered right now, if any. */
+  demo: DemoId | null;
+  /** Focus is inside the demo: the film holds and deck keys pause. */
+  demoEngaged: boolean;
 }
 
 const initial: DeckSnapshot = {
@@ -80,6 +87,8 @@ const initial: DeckSnapshot = {
   pill: null,
   pillOn: false,
   panelOpen: false,
+  demo: null,
+  demoEngaged: false,
 };
 
 let snap = initial;
@@ -119,7 +128,12 @@ export interface DeckControls {
   closeCard(): void;
   /** The project panel opened or closed: hold the film while it is up. */
   setPanel(open: boolean): void;
+  /** Focus entered or left a mini-demo. */
+  setDemo(engaged: boolean): void;
 }
+
+/** The mini-demo's anchor: a zero-size element the engine moves to the scene's dock point every frame. */
+export const demoDock: { current: HTMLElement | null } = { current: null };
 
 /** The "Open project" pill; key O clicks it. */
 export const pillButton: { current: HTMLButtonElement | null } = { current: null };

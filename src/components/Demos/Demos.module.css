@@ -1,0 +1,308 @@
+/* The scripted mini-demos (P08). Glass over the film; DEMO tag always visible. */
+
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.root > * {
+  pointer-events: auto;
+}
+
+/* zero-size point the engine moves to the scene's anchor every frame */
+.anchor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  will-change: transform;
+}
+.dock {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  padding: 12px 14px 14px;
+  border-radius: 16px;
+  background: rgba(12, 12, 15, 0.72);
+  border: 1px solid rgba(239, 233, 223, 0.14);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  color: var(--bone);
+  animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.root:focus-within .dock {
+  border-color: rgba(239, 233, 223, 0.3);
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.demoTag {
+  flex: none;
+  font: 500 10px/1 var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.18em;
+  color: rgba(239, 233, 223, 0.7);
+  border: 1px solid rgba(239, 233, 223, 0.5);
+  border-radius: 4px;
+  padding: 3px 6px;
+}
+.title {
+  flex: 1;
+  font: 400 19px/1.1 var(--font-serif), Georgia, serif;
+}
+.keyHint {
+  font: 500 10px/1 var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.12em;
+  color: var(--faint);
+  text-transform: uppercase;
+}
+@media (pointer: coarse) {
+  .keyHint {
+    display: none;
+  }
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ghost,
+.approve,
+.send {
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font: 500 13px/1 var(--font-sans), system-ui, sans-serif;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, opacity 0.2s;
+}
+.ghost {
+  border: 1px solid rgba(239, 233, 223, 0.3);
+  background: none;
+  color: var(--bone);
+}
+.ghost:hover {
+  border-color: rgba(239, 233, 223, 0.6);
+}
+.approve,
+.send {
+  border: 0;
+  background: var(--bone);
+  color: #0b0b0c;
+}
+.send:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.dock button:focus-visible,
+.dock input:focus-visible,
+.root button:focus-visible {
+  outline: 1.5px solid var(--bone);
+  outline-offset: 2px;
+}
+
+/* ---------------- Vesper: under the orb ---------------- */
+.vesper .dock {
+  top: auto;
+  bottom: 0;
+  width: min(520px, calc(100vw - 24px));
+  transform: translateX(-50%);
+}
+.exchange {
+  min-height: 44px;
+  margin-bottom: 10px;
+}
+.who {
+  margin: 0;
+  font: 500 11px/1.6 var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.2em;
+  color: var(--faint);
+}
+.whoWarn {
+  color: #ff6a50;
+}
+.said .who {
+  display: inline;
+  margin-right: 10px;
+}
+.said {
+  margin: 0 0 6px;
+  font: 300 16px/1.4 var(--font-sans), system-ui, sans-serif;
+  color: var(--dim);
+}
+.reply {
+  margin: 0;
+  min-height: 1.25em;
+  font: italic 400 22px/1.22 var(--font-serif), Georgia, serif;
+  color: var(--bone);
+}
+.caret {
+  display: inline-block;
+  width: 2px;
+  height: 0.9em;
+  margin-left: 2px;
+  vertical-align: -0.08em;
+  background: var(--bone);
+  animation: blink 0.9s steps(1) infinite;
+}
+.hint {
+  margin: 0;
+  font: italic 400 19px/1.35 var(--font-serif), Georgia, serif;
+  color: var(--dim);
+}
+.guardian {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(40, 10, 6, 0.78);
+  border: 1px solid rgba(255, 90, 60, 0.6);
+  color: #ffd9d0;
+  font: 500 11px/1.3 var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.1em;
+}
+.chip i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red);
+  animation: blink 0.5s steps(1) infinite;
+}
+.decide {
+  display: flex;
+  gap: 8px;
+}
+.ask {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid rgba(239, 233, 223, 0.2);
+  border-radius: 999px;
+  background: rgba(5, 5, 6, 0.6);
+  color: var(--bone);
+  font: 400 15px/1 var(--font-sans), system-ui, sans-serif;
+}
+.input::placeholder {
+  color: var(--faint);
+}
+.icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(239, 233, 223, 0.25);
+  border-radius: 50%;
+  background: none;
+  color: var(--bone);
+  cursor: pointer;
+}
+.icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+/* the mic is live: the one place this demo uses the signal red */
+.iconOn {
+  border-color: var(--red);
+  color: var(--red);
+}
+.voice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--faint);
+  font: 500 12px/1 var(--font-sans), system-ui, sans-serif;
+  cursor: pointer;
+}
+.voiceDot {
+  width: 22px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  position: relative;
+}
+.voiceDot::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  transition: transform 0.2s;
+}
+.voice[aria-pressed="true"] {
+  color: var(--bone);
+}
+.voice[aria-pressed="true"] .voiceDot::after {
+  transform: translateX(10px);
+}
+
+/* ---------------- narrow screens: every demo docks as a bottom sheet ---------------- */
+@media (max-width: 699px) {
+  .anchor {
+    transform: none !important;
+    inset: auto 0 64px 0;
+    width: auto;
+    height: auto;
+  }
+  .anchor .dock {
+    position: relative;
+    top: auto;
+    bottom: auto;
+    width: auto;
+    margin: 0 12px;
+    transform: none;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock,
+  .caret,
+  .chip i {
+    animation: none;
+  }
+}

@@ -1,4 +1,5 @@
 import { AdditiveBlending, Color, IcosahedronGeometry, Mesh, PerspectiveCamera, PlaneGeometry, Scene, TorusGeometry, Vector3 } from "three";
+import { vesperLive } from "@/demos/vesper/state";
 import type { ExploreTarget } from "@/engine/types";
 import { friday, notes, scenes, ui, vesper } from "@/content";
 import { aimOffset, points, proxy, VW } from "@/engine/helpers";
@@ -138,6 +139,9 @@ export const createVesper: SceneFactory = (ctx) => {
    * last 1.5 s of the scene's own timeline: a pure function of (beat, bt, at).
    * After 90 steps the forgotten start weighs under 1e-4.
    */
+  /* ---- the "Talk to Vesper" demo: eased towards what the demo's DOM reports ---- */
+  const live = { amp: 0, listen: 0, warn: 0 };
+  const under = new Vector3(0, -1.5, 0);
   const STEP = 1 / 60,
     STEPS = 90;
   const smooth = { amp: 0, listen: 0, warn: 0 };
@@ -175,6 +179,16 @@ export const createVesper: SceneFactory = (ctx) => {
     notes: notes.vesper,
     // the last beat is Friday's: under its closing line
     pill: { slug: friday.slug, x: 144, y: 800, delay: 2.6 },
+    demo: {
+      id: "vesper",
+      // on the last beat (the orb is free once Friday's text is in), and in Explore mode
+      shown: (beat, bt, exploring) => exploring || (beat === beats.length - 1 && bt >= 2.6),
+      dock() {
+        // bottom-centre of the dock: under the orb, above the deck's chrome; it grows upwards
+        const [x] = ctx.project(cam, under);
+        return [clamp(x, 360, 1560), 1030];
+      },
+    },
     explore: {
       cam,
       pivot: (out) => out.set(0, 0, 0),
@@ -192,8 +206,15 @@ export const createVesper: SceneFactory = (ctx) => {
       cam.fov = ctx.fitFov(30);
       const t = S.at; // ambient: voice, orb and ring spin, shards, sway
       const on = S.k(0, 0, 1.6, out3);
-      // who is speaking
-      const { amp, listen, warn } = smoothed(S.beat, S.bt, t);
+      // who is speaking: the scripted exchange, or the demo when someone is talking to Vesper
+      const sm = smoothed(S.beat, S.bt, t);
+      const ek = Math.min(1, S.dt * 10);
+      live.amp += ((vesperLive.speaking ? 0.25 + 0.75 * voice(t) : 0) - live.amp) * ek;
+      live.listen += ((vesperLive.listening ? voice(t * 1.3) : 0) - live.listen) * ek;
+      live.warn += ((vesperLive.guardian ? 1 : 0) - live.warn) * Math.min(1, S.dt * 6);
+      const amp = Math.max(sm.amp, live.amp),
+        listen = Math.max(sm.listen, live.listen),
+        warn = Math.max(sm.warn, live.warn);
       orbU.uT.value = t;
       orbU.uAmp.value = amp;
       orbU.uWarn.value = warn;

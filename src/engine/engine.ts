@@ -8,7 +8,7 @@ import { startLoop } from "./loop";
 import { createGL, createPostPasses, pass, raw, Tracker } from "./passes";
 import { createRenderer, destroyRenderer, rendererStats, Resolution } from "./renderer";
 import { createStage, fitFov, project } from "./stage";
-import { barFills, deckControls, deckStore, exploreCard, pillButton, type DeckMode, type LinkBox } from "./store";
+import { barFills, deckControls, deckStore, demoDock, exploreCard, pillButton, type DeckMode, type LinkBox } from "./store";
 import { buildTargets, disposeTargets, type Targets } from "./targets";
 import { Layer, loadFonts, resolveFonts } from "./text";
 import { Timeline } from "./timeline";
@@ -144,7 +144,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
         deckStore.set({ card: v && { id: v.id, title: v.title, body: v.body, demo: !!v.demo, action: v.action?.label ?? null } }),
       focus: (title) => deckStore.set({ exploreFocus: title }),
       done: () => {
-        if (!panelOpen) driver.unlock();
+        syncLock();
         deckStore.set({ exploring: false, card: null, exploreFocus: "" });
       },
     },
@@ -158,9 +158,22 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
   function setPanel(open: boolean): void {
     if (open === panelOpen) return;
     panelOpen = open;
-    if (open) driver.lock();
-    else if (!explore.held) driver.unlock();
+    syncLock();
     deckStore.set({ panelOpen: open });
+  }
+  /** Focus is inside a mini-demo: hold the film, pause scrolling and deck keys (Esc leaves). */
+  let demoEngaged = false;
+  function setDemo(on: boolean): void {
+    if (on === demoEngaged) return;
+    demoEngaged = on;
+    syncLock();
+    deckStore.set({ demoEngaged: on });
+    if (on) interact();
+  }
+  /** The page scroll stays put while anything holds the film. */
+  function syncLock(): void {
+    if (explore.held || panelOpen || demoEngaged) driver.lock();
+    else driver.unlock();
   }
 
   /** E / the Explore button: hold the film and hand over the camera, or ease back to the shot. */
@@ -278,7 +291,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
   function showPill(sc: Scene, inTransition: boolean): void {
     const st = deck.st[deck.cur];
     const p = sc.pill;
-    const on = !!p && !inTransition && !explore.held && st.beat === sc.beats.length - 1 && st.bt >= p.delay;
+    const on = !!p && !inTransition && !explore.held && !demoEngaged && st.beat === sc.beats.length - 1 && st.bt >= p.delay;
     if (p) {
       const box = { slug: p.slug, x: Math.round(stage.ox + p.x * stage.s), y: Math.round(stage.oy + p.y * stage.s) };
       const key = `${box.slug} ${box.x} ${box.y}`;
@@ -288,6 +301,32 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
       }
     }
     deckStore.set({ pillOn: on });
+  }
+
+  /** The scene's mini-demo: offered on its beat or in Explore mode; its dock follows the scene. */
+  function showDemo(sc: Scene, inTransition: boolean): void {
+    const st = deck.st[deck.cur],
+      dm = sc.demo;
+    const shown = dm && !inTransition && !panelOpen && dm.shown(st.beat, st.bt, explore.held) ? dm.id : null;
+    deckStore.set({ demo: shown });
+    if (!shown) {
+      if (demoEngaged) setDemo(false);
+      return;
+    }
+    const el = demoDock.current;
+    if (el && dm) {
+      const [x, y] = dm.dock();
+      el.style.transform = `translate3d(${Math.round(stage.ox + x * stage.s)}px, ${Math.round(stage.oy + y * stage.s)}px, 0)`;
+      el.style.setProperty("--s", stage.s.toFixed(4));
+    }
+  }
+  /** D: put the keyboard in the demo. */
+  function focusDemo(): boolean {
+    const dock = demoDock.current;
+    // a text field if there is one, else the first button
+    const first = dock?.querySelector<HTMLElement>("input:not([disabled])") ?? dock?.querySelector<HTMLElement>("button:not([disabled])");
+    first?.focus();
+    return !!first;
   }
 
   /**
@@ -302,8 +341,8 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     const frozen = debug.manual || debugParam();
     panelTextA = clamp(panelTextA + (panelOpen ? -dt : dt) / 0.3);
     const textA = Math.min(explore.textA, panelTextA);
-    if (explore.held || panelOpen) {
-      // Explore and project panels hold the film where it is; ambient motion keeps running
+    if (explore.held || panelOpen || demoEngaged) {
+      // Explore, project panels and demos in use hold the film where it is; ambient motion keeps running
       if (!frozen) drift += dt;
     } else if (live && mode === "scroll") {
       deck.setTime(tl, driver.T);
@@ -371,6 +410,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     const cur = scenes[deck.cur];
     showLinks((!tr && !explore.held && cur.link && cur.link()) || []);
     showPill(cur, !!tr);
+    showDemo(cur, !!tr);
     deckStore.set({ ended: deck.ended, inTransition: !!tr, exploreAvailable: !tr && !!cur.explore });
   }
 
@@ -379,17 +419,24 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     if (!deckStore.get().touched) deckStore.set({ touched: true });
   };
   const toggleMode = () => setMode(mode === "scroll" ? "play" : "scroll");
-  const onClick = () => {
+  const onClick = (e: MouseEvent) => {
     if (explore.held) return; // Explore handles its own pointer input
     interact();
+    // a mini-demo can claim clicks on the canvas (a Vantage span)
+    if (deckStore.get().demo && scenes[deck.cur].demo?.click?.(e.clientX, e.clientY)) return;
     if (deck.ended) return;
     stepBeat(1);
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (panelOpen) return; // the panel owns the keyboard
+    if (panelOpen || demoEngaged) return; // the panel or the demo owns the keyboard
     const t = e.target;
     if (t instanceof Element && t.closest("a,button") && (e.key === "Enter" || e.key === " ")) return;
+    if ((e.key === "d" || e.key === "D") && deckStore.get().demo && focusDemo()) {
+      interact();
+      e.preventDefault();
+      return;
+    }
     if (explore.active) {
       // Explore owns the keyboard: Tab cycles hotspots, Enter opens one, E or Esc go back to the film
       if (e.key === "Tab") explore.cycle(e.shiftKey ? -1 : 1);
@@ -463,6 +510,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     cardAction: () => explore.runAction(),
     closeCard: () => explore.closeCard(),
     setPanel,
+    setDemo,
   };
 
   /* ---------- debug hooks ---------- */

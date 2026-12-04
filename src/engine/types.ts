@@ -3,6 +3,7 @@ import type { ChapterId } from "@/content";
 import type { Ease } from "./math";
 import type { Pass, RawMaterial } from "./passes";
 import type { Stage } from "./stage";
+import type { DemoId } from "./store";
 
 export interface Beat {
   readonly dur: number;
@@ -96,6 +97,20 @@ export interface ExploreSpec {
   syncCamera?(): void;
 }
 
+/**
+ * A scripted mini-demo on a scene. Its controls are DOM (src/components/Demos);
+ * they write to a small state module in src/demos/<id> that the scene reads.
+ */
+export interface SceneDemo {
+  readonly id: DemoId;
+  /** Whether the demo is offered now: on its beat, or in Explore mode. */
+  shown(beat: number, bt: number, exploring: boolean): boolean;
+  /** The dock's anchor point, in stage units; each demo lays itself out around it. */
+  dock(): readonly [number, number];
+  /** A click on the canvas while the demo is shown (CSS px); true if the demo used it. */
+  click?(x: number, y: number): boolean;
+}
+
 export interface Scene {
   readonly key: ChapterId;
   /** Exposure and bloom strength for the post pass. */
@@ -115,6 +130,7 @@ export interface Scene {
    * with its top-left at (x, y) in stage units, under the scene's text column.
    */
   readonly pill?: { readonly slug: string; readonly x: number; readonly y: number; readonly delay: number };
+  readonly demo?: SceneDemo;
   dispose(): void;
 }
 
