@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Group, Points, Vector3, type Object3D, type PerspectiveCamera } from "three";
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial, Points, Vector3, type Object3D, type PerspectiveCamera } from "three";
 import { mulberry } from "./math";
 import type { SceneContext } from "./types";
 
@@ -58,6 +58,17 @@ export function dust(ctx: SceneContext, n: number, box: readonly number[], seed:
   }
   p.dirty();
   return p;
+}
+
+/**
+ * An invisible mesh to raycast Explore-mode hotspots against, for things drawn
+ * as points or hairlines. Raycasting ignores visibility; rendering doesn't.
+ * Freed with the scene (ctx.dispose(root) frees everything under root).
+ */
+export function proxy(geo: BufferGeometry): Mesh {
+  const m = new Mesh(geo, new MeshBasicMaterial());
+  m.visible = false;
+  return m;
 }
 
 /** A reflected copy of a mesh/group under a floor plane at y = fy. */

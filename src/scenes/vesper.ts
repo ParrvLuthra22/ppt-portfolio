@@ -1,6 +1,7 @@
 import { AdditiveBlending, Color, IcosahedronGeometry, Mesh, PerspectiveCamera, PlaneGeometry, Scene, TorusGeometry, Vector3 } from "three";
+import type { ExploreTarget } from "@/engine/types";
 import { friday, notes, scenes, ui, vesper } from "@/content";
-import { aimOffset, points, VW } from "@/engine/helpers";
+import { aimOffset, points, proxy, VW } from "@/engine/helpers";
 import { clamp, io3, lin, mulberry, out3 } from "@/engine/math";
 import { N3 } from "@/engine/passes";
 import { BONE, DIM, FAINT, FONT, RED, demoTag, eyebrow, font, para, rrect, scrim, stack, words } from "@/engine/text";
@@ -60,7 +61,10 @@ export const createVesper: SceneFactory = (ctx) => {
     m.rotation.x = Math.PI / 2 + (i - 1) * 0.32;
     m.rotation.y = (i - 1) * 0.25;
     scene.add(m);
-    return { m, u: mat.uniforms };
+    // the ring is a hairline: give the raycaster a thicker tube to find
+    const hit = proxy(new TorusGeometry(r, 0.07, 6, 96));
+    m.add(hit);
+    return { m, u: mat.uniforms, hit, r };
   });
   // halo behind the orb
   const haloMat = ctx.raw(
@@ -92,6 +96,21 @@ export const createVesper: SceneFactory = (ctx) => {
     ORIGIN = new Vector3();
   const USER = demo.user,
     VES = demo.agent;
+  /* ---- Explore mode: the orb and its three rings ---- */
+  let hl: string | null = null;
+  const spots = vesper.hotspots;
+  const RING_IDS = ["guardian", "planner", "tools"] as const;
+  const targets: ExploreTarget[] = [
+    { id: "orb", hit: orb, anchor: (out) => out.set(1.05, 0.55, 0), info: () => ({ ...spots.orb }) },
+    ...RING_IDS.map(
+      (id, i): ExploreTarget => ({
+        id,
+        hit: rings[i].hit,
+        anchor: (out) => rings[i].m.localToWorld(out.set(rings[i].r * 0.72, rings[i].r * 0.72, 0)),
+        info: () => ({ ...spots[id] }),
+      }),
+    ),
+  ];
   const beats = [
     { dur: 2.4, hold: 2.4 },
     { dur: 5.8, hold: 1.6 },
@@ -154,6 +173,18 @@ export const createVesper: SceneFactory = (ctx) => {
     bloom: 0.38,
     beats,
     notes: notes.vesper,
+    explore: {
+      cam,
+      pivot: (out) => out.set(0, 0, 0),
+      limits: () => ({ minDist: 3.4, maxDist: 14, minPolar: 0.3, maxPolar: 2.85 }),
+      targets: () => targets.filter((t, i) => (i === 0 ? orbU.uOn.value > 0.5 : rings[i - 1].u.uA.value > 0.2)),
+      highlight(id) {
+        hl = id;
+      },
+      syncCamera() {
+        orbU.uCam.value.copy(cam.position);
+      },
+    },
     update(S) {
       cam.aspect = stage.cssW / stage.cssH;
       cam.fov = ctx.fitFov(30);
@@ -164,12 +195,12 @@ export const createVesper: SceneFactory = (ctx) => {
       orbU.uT.value = t;
       orbU.uAmp.value = amp;
       orbU.uWarn.value = warn;
-      orbU.uOn.value = on;
+      orbU.uOn.value = on * (hl === "orb" ? 1.3 : 1);
       orb.scale.setScalar(0.82 + 0.18 * on + amp * 0.03);
       orb.rotation.y = t * 0.08;
       rings.forEach(({ m, u }, i) => {
         u.uT.value = t;
-        u.uA.value = S.k(0, 0.4 + i * 0.25, 1.8 + i * 0.25, out3) * (0.45 + listen * 0.9);
+        u.uA.value = S.k(0, 0.4 + i * 0.25, 1.8 + i * 0.25, out3) * (0.45 + listen * 0.9) * (hl === RING_IDS[i] ? 2.2 : 1);
         u.uWarn.value = i === 0 ? warn : warn * 0.35;
         u.uFill.value = i === 0 ? (S.beat === 2 ? clamp(S.bt / 3) : 1) : 1;
         m.rotation.z = t * (0.05 + i * 0.03) * (i % 2 ? -1 : 1);

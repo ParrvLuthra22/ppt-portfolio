@@ -1,9 +1,9 @@
 import { Color, Mesh, PerspectiveCamera, Scene, SphereGeometry, Vector3 } from "three";
 import { anvil, mmas, notes, scenes } from "@/content";
-import { aimOffset, dust, points } from "@/engine/helpers";
+import { aimOffset, dust, points, proxy } from "@/engine/helpers";
 import { clamp, fract, io3, lerp, lin, out3 } from "@/engine/math";
 import { BONE, DIM, FAINT, FONT, eyebrow, font, para, scrim, words } from "@/engine/text";
-import type { SceneFactory } from "@/engine/types";
+import type { ExploreTarget, HotspotView, SceneFactory } from "@/engine/types";
 
 /* SCENE: agents that work together: MMAS, then Anvil. Unchanged from legacy. */
 export const createAgents: SceneFactory = (ctx) => {
@@ -39,11 +39,15 @@ export const createAgents: SceneFactory = (ctx) => {
       vec3 c=uC*(.05+f2*f2*1.6+pow(max(dot(n,v),0.),3.)*.35*uI)*uI; o=vec4(c,1.); }`;
   const nodeVS = `in vec3 position,normal; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; out vec3 vW,vN; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*w; }`;
   const sg = ctx.track(new SphereGeometry(0.17, 48, 32));
+  const hitG = ctx.track(new SphereGeometry(0.36, 16, 12));
   const nodes = [0, 1, 2, 3, 4].map(() => {
     const mat = ctx.raw(nodeVS, nodeFS, { uCam: { value: new Vector3() }, uC: { value: new Vector3(1, 0.93, 0.84) }, uI: { value: 0 } });
     const m = new Mesh(sg, mat);
+    // a node and its halo read bigger than the sphere: raycast a larger proxy
+    const hit = proxy(hitG);
+    m.add(hit);
     scene.add(m);
-    return { m, u: mat.uniforms };
+    return { m, u: mat.uniforms, hit };
   });
   const halos = points(ctx, 5, 1.3);
   scene.add(halos.obj);
@@ -69,10 +73,39 @@ export const createAgents: SceneFactory = (ctx) => {
     tmpQ2 = new Vector3();
   let morph = 0;
   const nodeOn = [0, 0, 0, 0, 0];
+  /* ---- Explore mode: each node's job; MMAS until the morph, then Anvil ---- */
+  let hl = -1;
+  const mmasSpots: Readonly<Record<string, HotspotView>> = mmas.hotspots,
+    anvilSpots: Readonly<Record<string, HotspotView>> = anvil.hotspots;
+  const nodeTarget = (i: number, anvilPhase: boolean): ExploreTarget => ({
+    id: `${anvilPhase ? "anvil" : "mmas"}-${i}`,
+    hit: nodes[i].hit,
+    anchor: (out) => out.copy(cur[i]).add(tmpQ2.set(0.3, 0.12, 0)),
+    info: () => ({ ...(anvilPhase ? anvilSpots[LA[i]] : mmasSpots[LM[i]]) }),
+  });
+  const mmasTargets = [0, 1, 2, 3].map((i) => nodeTarget(i, false)),
+    anvilTargets = [0, 1, 2, 3, 4].map((i) => nodeTarget(i, true));
   return {
     key: "agents",
     exp: 1.1,
     bloom: 0.65,
+    explore: {
+      cam,
+      pivot(out) {
+        const on = cur.filter((_, i) => nodeOn[i] > 0.5);
+        out.set(0, 0, 0);
+        on.forEach((p) => out.add(p));
+        return on.length ? out.divideScalar(on.length) : out;
+      },
+      limits: () => ({ minDist: morph > 0.5 ? 4 : 3.2, maxDist: 14, minPolar: 0.3, maxPolar: 2.85 }),
+      targets: () => (morph > 0.5 ? anvilTargets : mmasTargets).filter((t) => nodeOn[+t.id.slice(-1)] > 0.5),
+      highlight(id) {
+        hl = id === null ? -1 : +id.slice(-1);
+      },
+      syncCamera() {
+        for (const n of nodes) n.u.uCam.value.copy(cam.position);
+      },
+    },
     beats: [
       { dur: 2.4, hold: 2.2 },
       { dur: 2.4, hold: 4.6 },
@@ -128,7 +161,7 @@ export const createAgents: SceneFactory = (ctx) => {
       flow.scale(cam);
       for (let i = 0; i < 5; i++) {
         const I = nodeOn[i] * (0.9 + Math.min(1.2, hit[i] * 1.4));
-        nodes[i].u.uI.value = I;
+        nodes[i].u.uI.value = I * (i === hl ? 1.6 : 1);
         halos.pos[i * 3] = cur[i].x;
         halos.pos[i * 3 + 1] = cur[i].y;
         halos.pos[i * 3 + 2] = cur[i].z;
