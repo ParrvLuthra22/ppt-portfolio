@@ -1,3 +1,6 @@
+import { upsoshLive } from "@/demos/upsosh/state";
+import { deckControls } from "./store";
+
 /*
  * Entry points scenes and Explore-mode cards call for features outside the
  * engine. The deck registers \`navigate\` (the Next.js router) when it mounts.
@@ -9,8 +12,9 @@ export const deckActions = {
   openProject(slug: string): void {
     deckActions.navigate?.(`/work/${slug}`);
   },
-  /** Open the booking demo for an event (P08; does nothing yet). */
-  openBooking(eventType: string): void {
-    void eventType;
+  /** Open the booking demo for an event at a map pin; the card takes over from Explore's. */
+  openBooking(eventType: string, pin: number): void {
+    upsoshLive.set({ event: eventType, pin, request: upsoshLive.get().request + 1 });
+    deckControls.current?.closeCard();
   },
 };

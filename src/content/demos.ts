@@ -52,6 +52,35 @@ export const demos = {
     },
   },
 
+  upsosh: {
+    title: "Book a spot",
+    label: "upSosh booking, a scripted demo",
+    guests: "Guests",
+    guestCount: (n: number) => `${n} ${n === 1 ? "guest" : "guests"}`,
+    hosting: "Hosting",
+    hostingValue: "free",
+    fee: "Booking fee",
+    /** The real rule: one flat fee per booking, whatever the number of guests. */
+    feeValue: "₹25, flat per booking",
+    amount: 25,
+    total: "Total",
+    money: (n: number) => `₹${n}`,
+    pay: "Pay with Razorpay",
+    checkout: {
+      title: "Checkout",
+      label: "Demo checkout",
+      note: "A pretend checkout: no payment is taken and nothing is booked.",
+      method: "Pay with",
+      methods: ["UPI", "Card", "Netbanking"],
+      pay: (n: number) => `Pay ₹${n}`,
+      cancel: "Cancel",
+      processing: "Processing…",
+    },
+    done: "Booked. See you Sunday.",
+    doneNote: "(Demo: nothing was booked or charged.)",
+    again: "Book again",
+  },
+
   vantage: {
     title: "Replay the trace",
     label: "Vantage trace, a scripted demo",

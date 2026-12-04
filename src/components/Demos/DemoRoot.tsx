@@ -41,10 +41,15 @@ export function DemoRoot({
       role="group"
       aria-label={label}
       data-demo={id}
+      data-engaged={engaged || undefined}
       data-lenis-prevent
       onFocus={() => deckControls.current?.setDemo(true)}
       onBlur={(e) => {
-        if (!(e.relatedTarget instanceof Node && root.current?.contains(e.relatedTarget))) deckControls.current?.setDemo(false);
+        if (e.relatedTarget instanceof Node && root.current?.contains(e.relatedTarget)) return;
+        // a control that goes away or is disabled drops focus for a moment before the demo moves it on: wait a frame
+        requestAnimationFrame(() => {
+          if (!root.current?.contains(document.activeElement)) deckControls.current?.setDemo(false);
+        });
       }}
       onKeyDown={(e) => {
         if (e.key !== "Escape") return;

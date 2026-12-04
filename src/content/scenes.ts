@@ -22,6 +22,14 @@ const { stats, motto, contact } = profile;
 const camTitle = (n: number) => `CAM ${String(n).padStart(2, "0")}`;
 const FOCUS_CAM = 4;
 
+/** The upSosh booking demo's events, one per kind of map pin. Illustrative, and all on a Sunday. */
+const upsoshEvents = {
+  "RUN CLUB": { kicker: "RUN CLUB  ·  SUNDAY 6:30 AM", title: "Slow and social 5K", meta: "Hosted by a local run club  ·  24 spots left" },
+  "HOUSE PARTY": { kicker: "HOUSE PARTY  ·  SUNDAY 8 PM", title: "Rooftop records night", meta: "Hosted by a neighbour  ·  12 spots left" },
+  "COOKING CLASS": { kicker: "COOKING CLASS  ·  SUNDAY 11 AM", title: "Pasta from scratch", meta: "Hosted in a home kitchen  ·  8 spots left" },
+  "COLLEGE SPEAKER NIGHT": { kicker: "SPEAKER NIGHT  ·  SUNDAY 6 PM", title: "Founders on campus", meta: "Hosted by a student society  ·  40 spots left" },
+} as const;
+
 export const scenes = {
   intro: {
     tagline: "What follows is the work, running live. Not screenshots of it.",
@@ -94,10 +102,10 @@ export const scenes = {
       demo: true,
       /** Map pin labels, in the order the pins appear. */
       pins: ["RUN CLUB", "HOUSE PARTY", "COOKING CLASS", "COLLEGE SPEAKER NIGHT", "RUN CLUB", "HOUSE PARTY"],
+      /** The booking demo's events, by pin label. */
+      events: upsoshEvents,
       booking: {
-        kicker: "RUN CLUB  ·  SUNDAY 6:30 AM",
-        title: "Slow and social 5K",
-        meta: "Hosted by a local run club  ·  24 spots left",
+        ...upsoshEvents["RUN CLUB"],
         rows: [
           { label: "Hosting", value: "free" },
           { label: "Booking fee", value: "₹25 flat" },

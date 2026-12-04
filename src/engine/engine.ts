@@ -440,7 +440,11 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
         return;
       }
       // a click beside a demo in use just leaves it, rather than moving the film on
-      if (demoAtDown) return;
+      // (touch can engage a demo without focusing anything, so no blur would say so)
+      if (demoAtDown) {
+        setDemo(false);
+        return;
+      }
     }
     if (deck.ended) return;
     stepBeat(1);

@@ -484,3 +484,294 @@
     bottom: 230px;
   }
 }
+
+/* ---------------- upSosh: the booking card, where the film draws its own ---------------- */
+.upsosh .dock {
+  /* anchored by its top-right corner; sized in stage pixels and scaled with the stage, never below legible */
+  left: auto;
+  right: 0;
+  width: 520px;
+  padding: 26px 34px 30px;
+  border-radius: 22px;
+  background: rgba(13, 13, 15, 0.9);
+  border-color: rgba(239, 233, 223, 0.16);
+  transform: scale(max(var(--s, 1), 0.72));
+  transform-origin: 100% 0;
+  animation: none; /* it takes over from the film's card in place */
+  overflow: hidden;
+}
+.upsosh .head {
+  margin-bottom: 18px;
+}
+.kicker {
+  margin: 0 0 12px;
+  font: 500 13px/1.2 var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.19em;
+  color: #ff8a70;
+}
+.event {
+  margin: 0;
+  font: 400 46px/1.05 var(--font-serif), Georgia, serif;
+  color: var(--bone);
+}
+.meta {
+  margin: 10px 0 0;
+  font: 300 19px/1.35 var(--font-sans), system-ui, sans-serif;
+  color: var(--dim);
+}
+.rows {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(239, 233, 223, 0.12);
+}
+.guests,
+.methods {
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.guests {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.guests legend,
+.methods legend {
+  float: left;
+  padding: 0;
+  font: 400 19px/1.3 var(--font-sans), system-ui, sans-serif;
+  color: var(--dim);
+}
+.methods legend {
+  float: none;
+  margin-bottom: 8px;
+  font-size: 15px;
+}
+.seg {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.seg label,
+.methods label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  border: 1px solid rgba(239, 233, 223, 0.22);
+  border-radius: 999px;
+  font: 500 18px/1 var(--font-sans), system-ui, sans-serif;
+  color: var(--bone);
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+}
+.seg label:hover,
+.methods label:hover {
+  border-color: rgba(239, 233, 223, 0.55);
+}
+.seg input,
+.methods input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.seg label:has(input:focus-visible),
+.methods label:has(input:focus-visible) {
+  outline: 1.5px solid var(--bone);
+  outline-offset: 3px;
+}
+.segOn,
+.methodOn {
+  background: var(--bone);
+  border-color: var(--bone) !important;
+  color: #0b0b0c !important;
+}
+.guests:disabled label {
+  cursor: default;
+  opacity: 0.6;
+}
+.lines {
+  margin: 0;
+}
+.lines > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  font: 400 19px/1.3 var(--font-sans), system-ui, sans-serif;
+}
+.lines dt {
+  color: var(--dim);
+}
+.lines dd {
+  margin: 0;
+  color: var(--bone);
+  text-align: right;
+}
+.totalLine {
+  margin-top: 4px;
+  padding-top: 12px !important;
+  border-top: 1px solid rgba(239, 233, 223, 0.1);
+}
+.totalLine dd {
+  font-weight: 500;
+}
+.small2 {
+  color: var(--faint);
+  font-size: 0.85em;
+}
+.payBtn {
+  display: block;
+  width: 100%;
+  min-height: 60px;
+  margin-top: 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--red);
+  color: #fff;
+  font: 500 21px/1 var(--font-sans), system-ui, sans-serif;
+  cursor: pointer;
+  transition: filter 0.2s, opacity 0.2s;
+}
+.payBtn:hover {
+  filter: brightness(1.08);
+}
+.payBtn:disabled,
+.payBtn[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.7;
+  filter: none;
+}
+.booked {
+  margin-top: 18px;
+  text-align: center;
+}
+.bookedLine {
+  margin: 0;
+  padding: 18px 0;
+  border-radius: 999px;
+  background: rgba(239, 233, 223, 0.92);
+  color: #0b0b0c;
+  font: 500 21px/1 var(--font-sans), system-ui, sans-serif;
+  animation: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.bookedNote {
+  margin: 10px 0 12px;
+  font: 400 14px/1.3 var(--font-sans), system-ui, sans-serif;
+  color: var(--faint);
+}
+/* the pretend checkout: a neutral sheet that slides up over the card */
+.sheet {
+  position: absolute;
+  inset: auto 0 0 0;
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 24px 34px 28px;
+  border-top: 1px solid rgba(239, 233, 223, 0.16);
+  border-radius: 22px 22px 0 0;
+  background: #111114;
+  box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.5);
+  animation: sheetUp 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.sheet .cardHead h3 {
+  font: 400 30px/1.1 var(--font-serif), Georgia, serif;
+  letter-spacing: 0;
+}
+.sheetNote {
+  margin: 0 0 12px;
+  font: 400 15px/1.4 var(--font-sans), system-ui, sans-serif;
+  color: var(--faint);
+}
+.sheet .lines {
+  margin-bottom: 14px;
+}
+.sheet .lines > div {
+  font-size: 17px;
+}
+.methods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.methods legend {
+  width: 100%;
+}
+.methods label {
+  padding: 0 18px;
+  font-size: 16px;
+}
+.sheetActions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.sheetActions .ghost {
+  min-height: 56px;
+  padding: 0 24px;
+  font-size: 17px;
+}
+.sheetActions .payBtn {
+  flex: 1;
+  margin: 0;
+  min-height: 56px;
+  font-size: 19px;
+}
+@keyframes sheetUp {
+  from {
+    transform: translateY(100%);
+  }
+}
+@media (max-width: 699px) {
+  /* phones: a bottom sheet at its natural size */
+  .upsosh .dock {
+    left: auto;
+    right: auto;
+    width: auto;
+    padding: 16px 18px 18px;
+    transform: none;
+  }
+  .event {
+    font-size: 32px;
+  }
+  .meta,
+  .lines > div,
+  .guests legend {
+    font-size: 15px;
+  }
+  .rows {
+    margin-top: 14px;
+    padding-top: 12px;
+  }
+  .payBtn {
+    min-height: 48px;
+    margin-top: 12px;
+    font-size: 17px;
+  }
+  .sheet {
+    padding: 18px 18px 20px;
+  }
+  /* until it is in use, the card keeps to its title and button, clear of the "Open project" pill */
+  .root:not([data-engaged]) .upsosh .meta,
+  .root:not([data-engaged]) .upsosh .guests,
+  .root:not([data-engaged]) .upsosh .lines,
+  .root:not([data-engaged]) .upsosh .bookedNote {
+    display: none;
+  }
+  .root:not([data-engaged]) .upsosh .rows {
+    margin-top: 4px;
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .bookedLine {
+    animation: none;
+  }
+}

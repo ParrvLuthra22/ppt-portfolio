@@ -1,8 +1,9 @@
 import { AdditiveBlending, Color, CylinderGeometry, Mesh, PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, Vector3 } from "three";
 import { notes, scenes, SEP, ui, upsosh } from "@/content";
 import { deckActions } from "@/engine/actions";
+import { upsoshLive } from "@/demos/upsosh/state";
 import { aimOffset, dust, points, proxy, VW } from "@/engine/helpers";
-import { io3, lerp, lin, out3 } from "@/engine/math";
+import { clamp, io3, lerp, lin, mulberry, out3 } from "@/engine/math";
 import { BONE, DIM, FAINT, FONT, RED, demoTag, eyebrow, font, para, rrect, scrim, words } from "@/engine/text";
 import type { ExploreTarget, SceneFactory } from "@/engine/types";
 
@@ -85,9 +86,25 @@ export const createUpsosh: SceneFactory = (ctx) => {
       title: p.label,
       body: upsosh.hotspots.pin.body,
       demo: upsosh.hotspots.pin.demo,
-      action: { label: ui.explore.book, run: () => deckActions.openBooking(p.label) },
+      action: { label: ui.explore.book, run: () => deckActions.openBooking(p.label, i) },
     }),
   }));
+  /* ---- the booking demo: a burst of vermilion at the pin when a booking goes through ---- */
+  const BURST = 96,
+    BURST_LIFE = 1.6;
+  const burst = points(ctx, BURST, 0.14, [1, 0.29, 0.18]);
+  const vel: number[] = [];
+  const rng = mulberry(31);
+  for (let i = 0; i < BURST; i++) {
+    // an upward fountain: mostly out and up, a few straight up
+    const th = rng() * Math.PI * 2,
+      up = 0.35 + rng() * 0.65,
+      sp = 1.2 + rng() * 2.2;
+    vel.push(Math.cos(th) * sp * (1 - up * 0.5), up * sp * 1.6, Math.sin(th) * sp * (1 - up * 0.5));
+    burst.s[i] = 0.6 + rng() * 0.8;
+    burst.a[i] = 0;
+  }
+  scene.add(burst.obj);
   const titleLine = `${upsosh.oneLiner} ${upsosh.facts[0]}`;
   const stackLine = upsosh.stack.join(SEP);
   return {
@@ -102,6 +119,13 @@ export const createUpsosh: SceneFactory = (ctx) => {
     notes: notes.upsosh,
     // under the stack line
     pill: { slug: upsosh.slug, x: 144, y: 826, delay: 2.8 },
+    demo: {
+      id: "upsosh",
+      // once the film's card is fully in; in Explore, once a pin's Book button asks for it
+      shown: (beat, bt, exploring) => (beat === 2 && bt >= 2.2) || (exploring && upsoshLive.get().request > 0),
+      // the card's top-right corner, where the film draws its own
+      dock: () => [1770, 300],
+    },
     explore: {
       cam,
       pivot: (out) => out.set(0, 0, -0.2),
@@ -138,6 +162,29 @@ export const createUpsosh: SceneFactory = (ctx) => {
       }
       tops.dirty();
       tops.scale(cam);
+      // the booking burst, fountaining from the booked pin's top and falling back
+      const lv = upsoshLive.get();
+      const age = (performance.now() - lv.burstAt) / 1000;
+      const live = age >= 0 && age < BURST_LIFE;
+      if (live) {
+        const o = tops3[lv.pin] ?? tops3[0];
+        const fade = 1 - age / BURST_LIFE;
+        for (let i = 0; i < BURST; i++) {
+          burst.pos[i * 3] = o.x + vel[i * 3] * age;
+          burst.pos[i * 3 + 1] = o.y + vel[i * 3 + 1] * age - 1.6 * age * age;
+          burst.pos[i * 3 + 2] = o.z + vel[i * 3 + 2] * age;
+          burst.a[i] = fade * fade * clamp(age * 12);
+        }
+        beams[lv.pin].u.uA.value *= 1 + 2.5 * fade;
+        tops.a[lv.pin] *= 1 + 1.5 * fade;
+        tops.dirty();
+        burst.dirty();
+      } else if (burst.a[0] !== 0) {
+        burst.a.fill(0);
+        burst.dirty();
+      }
+      burst.obj.visible = live;
+      burst.scale(cam);
       motes.scale(cam);
       const orb = t * 0.03,
         b2 = S.k(2, 0, 3, io3);
@@ -192,9 +239,9 @@ export const createUpsosh: SceneFactory = (ctx) => {
       words(g, copy.pricingLines[1], X, 460, { family: FONT.serif, size: 80, ls: -1, color: "#ff6a50" }, S.k(2, 0.6, 2.0, lin));
       para(g, upsosh.facts[2], X + 4, 550, 600, { size: 26, weight: 300, color: DIM }, S.k(2, 1.0, 2.4, lin));
       words(g, stackLine, X + 4, 790, { family: FONT.mono, size: 17, weight: 500, color: FAINT, ls: 1 }, S.k(2, 1.6, 2.8, lin));
-      // booking card (illustrative)
+      // booking card (illustrative); the demo's own card takes over once it is up
       const ck = S.k(2, 0.8, 2.2, out3);
-      if (ck > 0) {
+      if (ck > 0 && !upsoshLive.get().mounted) {
         const card = demo.booking;
         const x = 1250,
           y = 300 + (1 - ck) * 30,
