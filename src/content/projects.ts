@@ -102,7 +102,7 @@ export const vesper = {
     },
     guardian: { title: "The Guardian gate", body: vesperFacts[0] },
     planner: { title: "The planner", body: "Vesper plans with tool calls. Planning runs on Groq, off the Mac." },
-    tools: { title: "Your Mac", body: "Tools run as MCP servers, beside a semantic memory, behind one FastAPI gateway." },
+    tools: { title: "MCP tool servers", body: "Tools run as MCP servers, beside a semantic memory, behind one FastAPI gateway." },
   },
   stats: [
     { value: "Groq", label: "planning runs off-machine: the Mac is an 8 GB M3" },
