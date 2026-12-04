@@ -5,6 +5,7 @@ import { acquireEngine, releaseEngine } from "@/engine/engine";
 import { sceneEntries, sceneKeys } from "@/scenes";
 import { ChapterBar } from "./ChapterBar";
 import styles from "./Deck.module.css";
+import { ExploreButton, ExploreCard } from "./Explore";
 import { Hint } from "./Hint";
 import { LinkOverlay } from "./LinkOverlay";
 import { ModeToggle } from "./ModeToggle";
@@ -36,6 +37,8 @@ export default function DeckCanvas() {
       <Notes keys={sceneKeys} />
       <LinkOverlay />
       <ReplayButton />
+      <ExploreButton />
+      <ExploreCard />
       {failed && (
         <div className={styles.err}>
           <div>

@@ -23,6 +23,15 @@ export interface ChapterInfo {
 /** Scroll: the page scroll drives the film. Play: the film autoplays as in legacy, and the scroll follows. */
 export type DeckMode = "scroll" | "play";
 
+/** The open Explore-mode card. */
+export interface CardSnapshot {
+  id: string;
+  title: string;
+  body: string;
+  demo: boolean;
+  action: string | null;
+}
+
 export interface DeckSnapshot {
   status: "loading" | "ready" | "failed";
   chapters: readonly ChapterInfo[];
@@ -34,6 +43,12 @@ export interface DeckSnapshot {
   notesOpen: boolean;
   touched: boolean;
   links: readonly LinkBox[];
+  /** The current scene can be explored right now. */
+  exploreAvailable: boolean;
+  exploring: boolean;
+  card: CardSnapshot | null;
+  /** Title of the hotspot keyboard focus is on, for screen readers. */
+  exploreFocus: string;
 }
 
 const initial: DeckSnapshot = {
@@ -47,6 +62,10 @@ const initial: DeckSnapshot = {
   notesOpen: false,
   touched: false,
   links: [],
+  exploreAvailable: false,
+  exploring: false,
+  card: null,
+  exploreFocus: "",
 };
 
 let snap = initial;
@@ -81,7 +100,13 @@ export interface DeckControls {
   restart(): void;
   interact(): void;
   toggleMode(): void;
+  toggleExplore(): void;
+  cardAction(): void;
+  closeCard(): void;
 }
+
+/** Explore-mode card element; the engine positions it every frame, outside React. */
+export const exploreCard: { current: HTMLElement | null } = { current: null };
 
 export const deckControls: { current: DeckControls | null } = { current: null };
 

@@ -44,6 +44,58 @@ export interface StageLink {
   label: string;
 }
 
+/** What a hotspot's card shows. Copy comes from src/content. */
+export interface HotspotView {
+  title: string;
+  body: string;
+  /** Illustrative content: the card shows a DEMO label. */
+  demo?: boolean;
+  /** Optional button on the card. */
+  action?: { label: string; run(): void };
+}
+
+/** Something the viewer can point at in Explore mode. */
+export interface ExploreTarget {
+  /** Stable id, unique within the scene. */
+  id: string;
+  /** Object to raycast against (an invisible proxy sphere for points). */
+  hit: Object3D;
+  /** For an InstancedMesh: which instance this target is. */
+  instanceId?: number;
+  /** World position the card is attached to. */
+  anchor(out: Vector3): Vector3;
+  /** Card content right now (may include live values). */
+  info(): HotspotView;
+}
+
+/** Orbit limits, in radians and world units, around the scene's pivot. */
+export interface OrbitLimits {
+  minDist: number;
+  maxDist: number;
+  /** Polar angle from straight up; keep maxPolar under PI/2 to stay above a floor. */
+  minPolar: number;
+  maxPolar: number;
+  /** Azimuth around the up axis, measured as atan2(x, z) of the camera's offset from the pivot. */
+  minAzimuth?: number;
+  maxAzimuth?: number;
+  /** The camera never goes below this world y. */
+  floorY?: number;
+}
+
+/** Makes a scene explorable: the viewer gets its camera and can open hotspots. */
+export interface ExploreSpec {
+  readonly cam: PerspectiveCamera;
+  /** Orbit centre for the current shot. */
+  pivot(out: Vector3): Vector3;
+  limits(): OrbitLimits;
+  /** Hotspots that are visible now, in Tab order. */
+  targets(): readonly ExploreTarget[];
+  /** Hover or keyboard focus: brighten one target through its uniforms (null clears). */
+  highlight(id: string | null): void;
+  /** Re-sync uniforms derived from the camera after the engine has moved it. */
+  syncCamera?(): void;
+}
+
 export interface Scene {
   readonly key: ChapterId;
   /** Exposure and bloom strength for the post pass. */
@@ -56,6 +108,8 @@ export interface Scene {
   text(g: CanvasRenderingContext2D, S: SceneState): void;
   link?(): readonly StageLink[] | null;
   pick?(x: number, y: number): string | null;
+  /** Present when the scene supports Explore mode. */
+  readonly explore?: ExploreSpec;
   dispose(): void;
 }
 

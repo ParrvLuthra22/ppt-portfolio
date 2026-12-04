@@ -1,13 +1,14 @@
 import { Mesh, Points, type Material, type Object3D, type WebGLRenderer } from "three";
 import { bloom } from "./bloom";
 import { Deck } from "./deck";
+import { ExploreController } from "./explore";
 import { clamp } from "./math";
 import { ScrollDriver } from "./scroll";
 import { startLoop } from "./loop";
 import { createGL, createPostPasses, pass, raw, Tracker } from "./passes";
 import { createRenderer, destroyRenderer, rendererStats, Resolution } from "./renderer";
 import { createStage, fitFov, project } from "./stage";
-import { barFills, deckControls, deckStore, type DeckMode, type LinkBox } from "./store";
+import { barFills, deckControls, deckStore, exploreCard, type DeckMode, type LinkBox } from "./store";
 import { buildTargets, disposeTargets, type Targets } from "./targets";
 import { Layer, loadFonts, resolveFonts } from "./text";
 import { Timeline } from "./timeline";
@@ -134,9 +135,42 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
   let drift = 0;
   let snappedAt = 0;
   const driver = new ScrollDriver(spacer, tl.total, () => setMode("scroll"));
+  const explore = new ExploreController(
+    canvas,
+    stage,
+    {
+      card: (v) =>
+        deckStore.set({ card: v && { id: v.id, title: v.title, body: v.body, demo: !!v.demo, action: v.action?.label ?? null } }),
+      focus: (title) => deckStore.set({ exploreFocus: title }),
+      done: () => {
+        driver.unlock();
+        deckStore.set({ exploring: false, card: null, exploreFocus: "" });
+      },
+    },
+    () => driver.reducedMotion,
+  );
+
+  /** E / the Explore button: hold the film and hand over the camera, or ease back to the shot. */
+  function toggleExplore(): void {
+    if (explore.active) {
+      explore.leave();
+      return;
+    }
+    const spec = scenes[deck.cur].explore;
+    if (!spec || deck.trans) return;
+    driver.lock();
+    explore.card = exploreCard.current;
+    explore.enter(spec);
+    deckStore.set({ exploring: true });
+  }
+  /** Navigation cuts out of Explore at once. */
+  const leaveExplore = () => {
+    if (explore.held) explore.leaveNow();
+  };
 
   function setMode(m: DeckMode): void {
     if (m === mode) return;
+    leaveExplore();
     if (m === "scroll") {
       // carry on from wherever Play left the deck; keep ambient motion continuous
       const T = deck.time(tl),
@@ -161,6 +195,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     driver.to(T, clamp(0.5 + Math.abs(T - driver.aim) * 0.08, 0.6, 1.6));
   }
   function goChapter(i: number): void {
+    leaveExplore();
     if (mode === "play") {
       deck.goTo(i);
       return;
@@ -177,6 +212,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     travel(tl.firstRest(i));
   }
   function stepBeat(dir: 1 | -1): void {
+    leaveExplore();
     if (mode === "play") {
       if (dir > 0) deck.next();
       else deck.prev();
@@ -185,6 +221,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     travel(dir > 0 ? tl.nextRest(driver.aim) : tl.prevRest(driver.aim));
   }
   function restart(): void {
+    leaveExplore();
     if (mode === "play") deck.restart();
     else {
       driver.jump(0);
@@ -229,9 +266,13 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     clock += dt;
     mouse.x += (mouse.tx - mouse.x) * Math.min(1, dt * 2.5);
     mouse.y += (mouse.ty - mouse.y) * Math.min(1, dt * 2.5);
-    if (live && mode === "scroll") {
+    const frozen = debug.manual || debugParam();
+    if (explore.held) {
+      // Explore holds the film where it is; ambient motion keeps running
+      if (!frozen) drift += dt;
+    } else if (live && mode === "scroll") {
       deck.setTime(tl, driver.T);
-      if (!debug.manual && !debugParam()) drift += dt;
+      if (!frozen) drift += dt;
       const now = performance.now();
       maybeSnap(now);
       if (driver.lastUser > 0) interact();
@@ -246,7 +287,10 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
       if (!targets) return;
       const sc = scenes[i],
         S = deck.state(i, dt, mouse, drift);
+      const exploring = !tr && i === deck.cur && explore.held;
+      if (exploring) explore.beforeUpdate();
       sc.update(S);
+      if (exploring) explore.afterUpdate(dt);
       const hdr = targets.hdr[slot];
       R.setRenderTarget(hdr);
       R.setClearColor(0x000000, 1);
@@ -256,6 +300,15 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
       const L = layers[slot],
         g = L.begin(stage);
       sc.text(g, S);
+      if (i === deck.cur && explore.textA < 1) {
+        // fade the scene's text out while exploring (scrims included)
+        g.save();
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalCompositeOperation = "destination-in";
+        g.fillStyle = `rgba(0,0,0,${explore.textA})`;
+        g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+        g.restore();
+      }
       L.tex.needsUpdate = true;
       post.u.tC.value = hdr.texture;
       post.u.tB.value = targets.bC.texture;
@@ -281,8 +334,8 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
       if (el) el.style.transform = `scaleX(${deck.progress(i)})`;
     }
     const cur = scenes[deck.cur];
-    showLinks((!tr && cur.link && cur.link()) || []);
-    deckStore.set({ ended: deck.ended, inTransition: !!tr });
+    showLinks((!tr && !explore.held && cur.link && cur.link()) || []);
+    deckStore.set({ ended: deck.ended, inTransition: !!tr, exploreAvailable: !tr && !!cur.explore });
   }
 
   /* ---------- input ---------- */
@@ -291,6 +344,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
   };
   const toggleMode = () => setMode(mode === "scroll" ? "play" : "scroll");
   const onClick = () => {
+    if (explore.held) return; // Explore handles its own pointer input
     interact();
     if (deck.ended) return;
     stepBeat(1);
@@ -299,7 +353,21 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.target;
     if (t instanceof Element && t.closest("a,button") && (e.key === "Enter" || e.key === " ")) return;
-    if (["ArrowRight", "ArrowDown", "PageDown", "Enter"].includes(e.key)) {
+    if (explore.active) {
+      // Explore owns the keyboard: Tab cycles hotspots, Enter opens one, E or Esc go back to the film
+      if (e.key === "Tab") explore.cycle(e.shiftKey ? -1 : 1);
+      else if (e.key === "Enter") explore.activate();
+      else if (e.key === "Escape" || e.key === "e" || e.key === "E") toggleExplore();
+      else if (e.key === "n" || e.key === "N") deckStore.set({ notesOpen: !deckStore.get().notesOpen });
+      else if (![" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"].includes(e.key)) return;
+      e.preventDefault();
+      return;
+    }
+    if (e.key === "e" || e.key === "E") {
+      interact();
+      toggleExplore();
+      e.preventDefault();
+    } else if (["ArrowRight", "ArrowDown", "PageDown", "Enter"].includes(e.key)) {
       interact();
       stepBeat(1);
       e.preventDefault();
@@ -343,7 +411,15 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
   addEventListener("resize", onResize);
   addEventListener("hashchange", onHash);
 
-  deckControls.current = { goTo: goChapter, restart, interact, toggleMode };
+  deckControls.current = {
+    goTo: goChapter,
+    restart,
+    interact,
+    toggleMode,
+    toggleExplore,
+    cardAction: () => explore.runAction(),
+    closeCard: () => explore.closeCard(),
+  };
 
   /* ---------- debug hooks ---------- */
   const debug: DeckDebug = {
@@ -408,6 +484,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
       removeEventListener("resize", onResize);
       removeEventListener("hashchange", onHash);
       clearTimeout(resizeTimer);
+      explore.dispose();
       driver.dispose();
       if (window.__deck === debug) delete window.__deck;
       deckControls.current = null;

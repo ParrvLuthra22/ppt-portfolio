@@ -75,7 +75,29 @@ export class ScrollDriver {
 
   private onMotionPref = () => this.setSmooth(!this.mq.matches);
 
+  private locked = false;
+  private lockY = 0;
+  private blockTouch = (e: TouchEvent) => e.preventDefault();
+
+  /** Explore mode: the page scroll must not move the film. */
+  lock(): void {
+    if (this.locked) return;
+    this.locked = true;
+    this.goal = null;
+    this.lockY = scrollY;
+    this.lenis?.stop();
+    addEventListener("touchmove", this.blockTouch, { passive: false });
+  }
+
+  unlock(): void {
+    if (!this.locked) return;
+    this.locked = false;
+    removeEventListener("touchmove", this.blockTouch);
+    this.lenis?.start();
+  }
+
   private userInput() {
+    if (this.locked) return;
     this.goal = null;
     this.lastActivity = this.lastUser = performance.now();
     if (this.following) this.onUserScroll();
@@ -92,6 +114,11 @@ export class ScrollDriver {
   };
   /** Catches the scrollbar and native scroll keys, which send no wheel or touch events. */
   private onScroll = () => {
+    if (this.locked) {
+      // the scrollbar or a native key moved the page: put it back
+      if (Math.abs(scrollY - this.lockY) > 1) scrollTo({ top: this.lockY, behavior: "instant" });
+      return;
+    }
     if (this.goal !== null || Math.abs(scrollY - this.setY) < 3) return;
     if (this.following) {
       if (Math.abs(scrollY - this.followY) > 4) this.userInput();
@@ -169,6 +196,7 @@ export class ScrollDriver {
     removeEventListener("touchend", this.onTouchEnd);
     removeEventListener("touchcancel", this.onTouchEnd);
     removeEventListener("scroll", this.onScroll);
+    this.unlock();
     this.setSmooth(false);
     this.spacer.style.height = "";
   }

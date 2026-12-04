@@ -15,7 +15,7 @@ import {
 import { drishti, notes, scenes, ui } from "@/content";
 import { clamp, fract, io3, lerp, lin, mulberry, out3 } from "@/engine/math";
 import { DIM, FAINT, FONT, RED, demoTag, font, para, scrim, stack, words } from "@/engine/text";
-import type { SceneFactory } from "@/engine/types";
+import type { ExploreTarget, SceneFactory } from "@/engine/types";
 
 /* SCENE 2: Drishti, a wall of CCTV feeds that understands what it sees. Unchanged from legacy. */
 
@@ -91,7 +91,7 @@ export const createDrishti: SceneFactory = (ctx) => {
     uFB: { value: new Vector4() },
   });
   type FeedUniforms = ReturnType<typeof makeUniforms>;
-  const mons: { grp: Group; u: FeedUniforms; a: number; people: Person[]; delay: number }[] = [];
+  const mons: { grp: Group; scr: Mesh; u: FeedUniforms; a: number; people: Person[]; delay: number }[] = [];
   for (let r = 0; r < ROWS; r++)
     for (let c = 0; c < COLS; c++) {
       const i = r * COLS + c,
@@ -121,7 +121,7 @@ export const createDrishti: SceneFactory = (ctx) => {
         id: 10 + Math.floor(rng() * 89),
         cf: (0.86 + rng() * 0.13).toFixed(2),
       }));
-      mons.push({ grp, u, a, people, delay: 0.15 + rng() * 1.1 + Math.abs(c - 2) * 0.12 });
+      mons.push({ grp, scr, u, a, people, delay: 0.15 + rng() * 1.1 + Math.abs(c - 2) * 0.12 });
     }
   // the two people who will fight, on the focus feed
   const fp = mons[FOC].people;
@@ -170,6 +170,40 @@ export const createDrishti: SceneFactory = (ctx) => {
     local.set((u - 0.5) * MW, (v - 0.5) * MH, 0.002);
     return out.copy(local).applyMatrix4(F.grp.children[0].matrixWorld);
   }
+  /* ---- Explore mode ---- */
+  let hl = -1, // highlighted monitor
+    push = 0, // 0 = wide on the wall, 1 = pushed into the focus feed
+    focusShot = false;
+  const WALL_PIVOT = new Vector3(0, 1.56, 0.4);
+  const spots = drishti.hotspots;
+  /** People the feed is drawing right now (from its uniforms), as the HUD counts them. */
+  function live(i: number): number[] {
+    const P = mons[i].u.uP.value,
+      ids: number[] = [];
+    for (let k = 0; k < 12; k++) {
+      const p = P[k];
+      if (p.z < -0.5 || Math.min(p.x, 1 - p.x) < 0.03 || p.y < 0.04 || p.y > 0.9) continue;
+      ids.push(mons[i].people[k].id);
+    }
+    return ids.sort((a, b) => a - b);
+  }
+  /** Camera numbers for the other monitors, skipping the focus feed's. */
+  const camNumber = (i: number) => {
+    const k = i < FOC ? i + 1 : i;
+    return k >= demo.focusCamera ? k + 1 : k;
+  };
+  const targets: ExploreTarget[] = mons.map((m, i) => ({
+    id: i === FOC ? "focus" : `cam-${i}`,
+    hit: m.scr,
+    anchor: (out) => m.grp.localToWorld(out.set(MW / 2 + 0.05, 0, 0)), // right edge: the card sits beside the screen
+    info() {
+      const ids = live(i),
+        line = demo.liveLine(ids.length, ids);
+      return i === FOC
+        ? { title: demo.camera, body: `${line}\n\n${spots.focus.body}`, demo: true }
+        : { title: demo.monitorTitle(camNumber(i)), body: `${line}\n\n${spots.monitor.body}`, demo: true };
+    },
+  }));
   const headline = copy.headlineStat;
   const headlineNum = parseFloat(headline.value);
   const headlineDecimals = (headline.value.split(".")[1] ?? "").replace(/\D/g, "").length;
@@ -186,6 +220,21 @@ export const createDrishti: SceneFactory = (ctx) => {
       { dur: 1.8, hold: 5 },
     ],
     notes: notes.drishti,
+    explore: {
+      cam,
+      pivot(out) {
+        focusShot = push > 0.5;
+        return focusShot ? F.grp.getWorldPosition(out) : out.copy(WALL_PIVOT);
+      },
+      limits: () =>
+        focusShot
+          ? { minDist: 1.1, maxDist: 6, minPolar: 1.15, maxPolar: 1.85, minAzimuth: -F.a - 0.75, maxAzimuth: -F.a + 0.75, floorY: 0.3 }
+          : { minDist: 2.4, maxDist: 10.5, minPolar: 1.1, maxPolar: 1.72, minAzimuth: -0.65, maxAzimuth: 0.65, floorY: 0.3 },
+      targets: () => targets.filter((_, i) => mons[i].u.uOn.value > 0.5),
+      highlight(id) {
+        hl = id === null ? -1 : targets.findIndex((t) => t.id === id);
+      },
+    },
     update(S) {
       cam.aspect = stage.cssW / stage.cssH;
       cam.fov = ctx.fitFov(35);
@@ -195,6 +244,7 @@ export const createDrishti: SceneFactory = (ctx) => {
         const m = mons[i];
         const on = clamp((st - m.delay) / 0.35);
         m.u.uOn.value = on * (0.75 + 0.25 * Math.min(1, (st - m.delay) * 3)) * (1 + 0.15 * Math.sin(st * 40 + i) * (1 - on));
+        if (i === hl) m.u.uOn.value *= 1.4;
         m.u.uT.value = t;
         m.u.uBox.value = i === FOC ? S.k(1, 0.9, 1.8, lin) : S.k(0, 1.6, 2.6, lin) * 0.75 * (1 - S.k(1, 0, 1.4, lin));
         for (let k = 0; k < 12; k++) {
@@ -231,6 +281,7 @@ export const createDrishti: SceneFactory = (ctx) => {
       fPos.x += mx * 0.06;
       fPos.y += my * 0.04;
       const pk = S.k(1, 0, 2.6, io3);
+      push = pk;
       for (let i = 0; i < mons.length; i++) if (i !== FOC) mons[i].u.uDim.value = lerp(1, 0.14, pk);
       camPos.lerpVectors(wPos, fPos, pk);
       camLook.lerpVectors(wLook, fLook, pk);

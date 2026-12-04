@@ -9,6 +9,12 @@ import type { Project } from "./types";
 
 /* ---------------------------------------------------------------- featured */
 
+const drishtiFacts = [
+  "YOLOv8n finds every person in frame. ByteTrack keeps each one’s identity from frame to frame, so the system knows who is where, and for how long.",
+  "A VideoMAE model I fine-tuned on RWF-2000 flags violence as it starts. A LangGraph agent scores the risk; Claude Haiku writes the alert.",
+] as const;
+const drishtiStack = ["YOLOv8n", "ByteTrack", "VideoMAE", "LangGraph", "Claude Haiku"] as const;
+
 export const drishti = {
   slug: "drishti",
   title: "Drishti",
@@ -18,12 +24,14 @@ export const drishti = {
   // TODO(parrv): role — solo build or team? If team, team size and your exact part.
   // TODO(parrv): period — when was Drishti built?
   status: "Open source under MIT",
-  stack: ["YOLOv8n", "ByteTrack", "VideoMAE", "LangGraph", "Claude Haiku"],
+  stack: drishtiStack,
   links: [{ label: "github.com/ParrvLuthra22/Drishti", href: "https://github.com/ParrvLuthra22/Drishti" }],
-  facts: [
-    "YOLOv8n finds every person in frame. ByteTrack keeps each one’s identity from frame to frame, so the system knows who is where, and for how long.",
-    "A VideoMAE model I fine-tuned on RWF-2000 flags violence as it starts. A LangGraph agent scores the risk; Claude Haiku writes the alert.",
-  ],
+  facts: drishtiFacts,
+  /* Explore mode. Monitor titles and live counts come from the simulation (see scenes.drishti.demo). */
+  hotspots: {
+    monitor: { title: "Camera feed", body: drishtiFacts[0], demo: true },
+    focus: { title: "Fight detection", body: `${drishtiStack.join("  →  ")}\n\n${drishtiFacts[1]}`, demo: true },
+  },
   // TODO(parrv): architecture — legacy says "6 phases, perception to dashboard" but never names them. Names of the 6 phases?
   stats: [
     { value: "88.74%", label: "F1 on fight detection" },
@@ -53,12 +61,26 @@ export const vantage = {
     "Every run becomes a trace: the plan, each model call and each tool call, in order, with what went in, what came out and how long it took.",
     "Then it’s scored. Evals run over the traces, so a prompt or model change that quietly breaks the agent shows up before your users find it.",
   ],
+  /* Explore mode: one card per span of the illustrative trace, keyed by span label. */
+  hotspots: {
+    "agent.run": { title: "agent.run", body: "In: “How do I rotate an API key?”\nOut: a two-step answer with one source", demo: true },
+    "llm · plan": { title: "llm · plan", body: "In: the question and the tool list\nOut: search the docs, read, then answer", demo: true },
+    "tool · search_docs": { title: "tool · search_docs", body: "In: query “rotate API key”\nOut: 3 matching pages", demo: true },
+    "llm · read results": { title: "llm · read results", body: "In: 3 page summaries\nOut: fetch the settings page in full", demo: true },
+    "tool · fetch_url": { title: "tool · fetch_url", body: "In: the settings page URL\nOut: nothing; the call timed out", demo: true },
+    "tool · fetch_url · retry": { title: "tool · fetch_url · retry", body: "In: the same URL, second attempt\nOut: the page text", demo: true },
+    "llm · answer": { title: "llm · answer", body: "In: the page text\nOut: the final answer, citing the page", demo: true },
+  },
   stats: [
     { value: "Self-hosted", label: "your traces stay on your servers" },
     { value: "vantage-sdk", label: "pip install, from PyPI" },
     { value: "MIT", label: "github.com/ParrvLuthra22/vantage" },
   ],
 } as const satisfies Project;
+
+const vesperFacts = [
+  "Vesper plans with tool calls. A Guardian gate sits between the planner and your Mac, and holds anything risky until you approve it.",
+] as const;
 
 export const vesper = {
   slug: "vesper",
@@ -71,9 +93,17 @@ export const vesper = {
   stack: ["Groq", "FastAPI", "Tauri", "MCP"],
   // TODO(parrv): links — repo URL for Vesper, if public.
   links: [],
-  facts: [
-    "Vesper plans with tool calls. A Guardian gate sits between the planner and your Mac, and holds anything risky until you approve it.",
-  ],
+  facts: vesperFacts,
+  /* Explore mode. The orb's states are how the deck draws Vesper; the rings are a reading of the fact above. */
+  hotspots: {
+    orb: {
+      title: "Vesper",
+      body: "Listening: the rings swell while you talk.\nSpeaking: the orb pulses with Vesper’s voice.\nGuardian: it turns red and waits for your yes before anything risky runs.",
+    },
+    guardian: { title: "The Guardian gate", body: vesperFacts[0] },
+    planner: { title: "The planner", body: "Vesper plans with tool calls. Planning runs on Groq, off the Mac." },
+    tools: { title: "Your Mac", body: "Tools run as MCP servers, beside a semantic memory, behind one FastAPI gateway." },
+  },
   stats: [
     { value: "Groq", label: "planning runs off-machine: the Mac is an 8 GB M3" },
     { value: "FastAPI", label: "one gateway for the HUD, tools and memory" },
@@ -115,6 +145,13 @@ export const mmas = {
     "Search finds sources, Reader pulls out the facts, Writer drafts, and Critic sends the draft back until it holds up.",
   ],
   architecture: { steps: ["SEARCH", "READER", "WRITER", "CRITIC"] },
+  /* Explore mode: each node's job, split from the fact above. */
+  hotspots: {
+    SEARCH: { title: "Search", body: "Finds sources." },
+    READER: { title: "Reader", body: "Pulls out the facts." },
+    WRITER: { title: "Writer", body: "Drafts." },
+    CRITIC: { title: "Critic", body: "Sends the draft back until it holds up." },
+  },
 } as const satisfies Project;
 
 export const anvil = {
@@ -132,6 +169,14 @@ export const anvil = {
     "multi-language repos",
   ],
   architecture: { steps: ["ISSUE URL", "CLONE", "SANDBOX", "AGENT", "FIX"] },
+  /* Explore mode: each step, from the first fact above. */
+  hotspots: {
+    "ISSUE URL": { title: "Issue URL", body: "You give it a GitHub issue URL." },
+    CLONE: { title: "Clone", body: "It clones the repo itself." },
+    SANDBOX: { title: "Sandbox", body: "It works inside a Docker sandbox, or git worktrees when Docker isn’t there." },
+    AGENT: { title: "Agent", body: "The agent works the issue; you follow it from a Textual TUI." },
+    FIX: { title: "Fix", body: "What comes back: a fix for the issue." },
+  },
 } as const satisfies Project;
 
 export const upsosh = {
@@ -143,6 +188,10 @@ export const upsosh = {
   // TODO(parrv): period — when was upSosh founded / when did you start?
   status: "Live in Delhi NCR and onboarding hosts.",
   stack: ["Razorpay", "Neon Postgres", "Render"],
+  /* Explore mode: the map pins are illustrative; each card's title is the pin's event type. */
+  hotspots: {
+    pin: { title: "Event", body: "An example of the small events upSosh lists. Free to host, ₹25 flat to book.", demo: true },
+  },
   // TODO(parrv): links — live URL for upSosh (and repo, if public).
   links: [],
   facts: [

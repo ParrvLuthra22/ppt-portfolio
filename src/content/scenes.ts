@@ -17,6 +17,10 @@ export const SEP = "  ·  ";
 
 const { stats, motto, contact } = profile;
 
+/** Drishti's monitors are CAM 01, CAM 02...; the focus feed is CAM 04. */
+const camTitle = (n: number) => `CAM ${String(n).padStart(2, "0")}`;
+const FOCUS_CAM = 4;
+
 export const scenes = {
   intro: {
     tagline: "What follows is the work, running live. Not screenshots of it.",
@@ -28,7 +32,8 @@ export const scenes = {
     rows: drishti.stats.slice(1),
     demo: {
       demo: true,
-      camera: "CAM 04  ·  PLAZA, NORTH GATE",
+      camera: `${camTitle(FOCUS_CAM)}  ·  PLAZA, NORTH GATE`,
+      focusCamera: FOCUS_CAM,
       trackPrefix: "ID",
       /** The two tracked people who fight on the focus feed. */
       fighters: [
@@ -37,6 +42,11 @@ export const scenes = {
       ],
       detection: "VIOLENCE  0.91",
       alert: "ALERT  ·  fight detected  ·  risk: high  ·  operator notified",
+      /** Explore-mode card title for camera number n. */
+      monitorTitle: camTitle,
+      /** Explore-mode live line: the simulated people on that feed. */
+      liveLine: (count: number, ids: readonly number[]) =>
+        `${count} ${count === 1 ? "person" : "people"} tracked${count ? `  ·  ID ${ids.map((i) => String(i).padStart(2, "0")).join(", ")}` : ""}`,
     },
   },
 
@@ -55,6 +65,8 @@ export const scenes = {
         { s: 9.3, e: 11.8, label: "llm · answer", k: 0 },
       ],
       timeoutPrefix: "timeout",
+      /** Explore-mode card line: how long a span took. */
+      durationLine: (seconds: number, failed: boolean) => `${seconds.toFixed(1)} s${failed ? "  ·  timeout" : ""}`,
       pending: "…",
       secondsUnit: "s",
       eval: {
@@ -130,6 +142,11 @@ export const scenes = {
     hackathonRecord: `${stats.hackathonResults.every}. ${stats.hackathonResults.innowave}; ${stats.hackathonResults.codeGenesis}.`,
     motto,
     links: contact.links,
+    /** Explore mode: one pillar per project; the red ones are hackathon builds. */
+    hotspots: {
+      hackathon: { title: "Hackathon", body: `One of ${stats.hackathons} hackathons. ${stats.hackathonResults.every}.` },
+      project: { title: "Project", body: `One of ${stats.projects} projects built.` },
+    },
     footer: `${contact.availability}${SEP}${profile.location}`,
   },
 } as const satisfies Record<ChapterId, object>;

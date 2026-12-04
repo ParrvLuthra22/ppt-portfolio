@@ -16,7 +16,7 @@ import { notes, scenes, ui, vantage } from "@/content";
 import { aimOffset, dust, mirrorOf, VW } from "@/engine/helpers";
 import { clamp, io3, lin, out3 } from "@/engine/math";
 import { BONE, DIM, FAINT, FONT, demoTag, eyebrow, font, para, rrect, scrim, stack, words } from "@/engine/text";
-import type { SceneFactory } from "@/engine/types";
+import type { ExploreTarget, SceneFactory } from "@/engine/types";
 
 /* SCENE: Vantage, an agent run laid out as a landscape of spans. Unchanged from legacy except where noted. */
 export const createVantage: SceneFactory = (ctx) => {
@@ -43,9 +43,9 @@ export const createVantage: SceneFactory = (ctx) => {
     aLen[i] = s.e - s.s;
     aK[i] = s.k;
   });
-  const vs = `in vec3 position,normal; in mat4 instanceMatrix; in float aStart,aLen,aK; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; uniform float uHead;
-    out vec3 vN,vL,vW; out float vK,vF; void main(){ float f=clamp((uHead-aStart)/aLen,0.,1.); vec3 p=position; p.x*=f; vec4 w=modelMatrix*instanceMatrix*vec4(p,1.); vW=w.xyz; vN=normal; vL=position; vK=aK; vF=f; gl_Position=projectionMatrix*viewMatrix*w; }`;
-  const fs = `in vec3 vN,vL,vW; in float vK,vF; uniform float uT,uDim,uFail,uFloor; uniform vec3 uCam;
+  const vs = `in vec3 position,normal; in mat4 instanceMatrix; in float aStart,aLen,aK; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; uniform float uHead,uHi;
+    out vec3 vN,vL,vW; out float vK,vF,vHi; void main(){ vHi=float(gl_InstanceID)==uHi?1.:0.; float f=clamp((uHead-aStart)/aLen,0.,1.); vec3 p=position; p.x*=f; vec4 w=modelMatrix*instanceMatrix*vec4(p,1.); vW=w.xyz; vN=normal; vL=position; vK=aK; vF=f; gl_Position=projectionMatrix*viewMatrix*w; }`;
+  const fs = `in vec3 vN,vL,vW; in float vK,vF,vHi; uniform float uT,uDim,uFail,uFloor; uniform vec3 uCam;
     void main(){ if(vF<=0.) discard; vec3 n=normalize(vN); vec3 bone=vec3(1.,.93,.84), red=vec3(1.,.27,.11); vec3 tint=mix(bone,red,vK*uFail);
       float ax=abs(vL.x*2.-1.), ay=abs(vL.y*2.-1.), az=abs(vL.z*2.);
       float e=abs(n.x)>.5?max(ay,az):abs(n.y)>.5?max(ax,az):max(ax,ay); float w=fwidth(e)*1.6; float edge=smoothstep(1.-w*2.2,1.-w*.4,e);
@@ -55,12 +55,12 @@ export const createVantage: SceneFactory = (ctx) => {
       float head=1.-smoothstep(0.,.06,1.-vL.x); c+=tint*head*(1.-step(1.,vF))*1.5;
       float d=length(vW-uCam); c*=exp(-max(d-5.,0.)*.08);
       if(uDim<.5) c*=exp(-max(uFloor-vW.y,0.)*5.);
-      c*=uDim; o=vec4(c,1.); }`;
+      c*=uDim*(1.+.7*vHi); o=vec4(c,1.); }`;
   const makeMat = (dim: number, m: boolean) =>
     ctx.raw(
       vs,
       fs,
-      { uHead: { value: 0 }, uT: { value: 0 }, uDim: { value: dim }, uFail: { value: 0 }, uFloor: { value: FLOOR }, uCam: { value: new Vector3() } },
+      { uHead: { value: 0 }, uHi: { value: -1 }, uT: { value: 0 }, uDim: { value: dim }, uFail: { value: 0 }, uFloor: { value: FLOOR }, uCam: { value: new Vector3() } },
       m ? { side: DoubleSide, transparent: true, blending: AdditiveBlending, depthWrite: false } : {},
     );
   const mats = [makeMat(1, false), makeMat(0.22, true)];
@@ -142,6 +142,19 @@ export const createVantage: SceneFactory = (ctx) => {
     { dur: 2.2, hold: 3.4 },
     { dur: 2.0, hold: 4.6 },
   ] as const;
+  /* ---- Explore mode: one hotspot per span that has started playing ---- */
+  const spots: Readonly<Record<string, { body: string }>> = vantage.hotspots;
+  const targets: ExploreTarget[] = spans.map((sp, i) => ({
+    id: `span-${i}`,
+    hit: bars,
+    instanceId: i,
+    anchor: (out) => out.copy(toW(Math.min(sp.e, Math.max(head, sp.s)) + 0.1, 0.1, i)), // just past the bar's end
+    info: () => ({
+      title: sp.label,
+      body: `${demo.durationLine(sp.e - sp.s, sp.k === 1)}\n${spots[sp.label]?.body ?? ""}`,
+      demo: true,
+    }),
+  }));
   const fmt = (x: number, d: number) => `${x.toFixed(d)} ${demo.secondsUnit}`;
 
   return {
@@ -150,6 +163,19 @@ export const createVantage: SceneFactory = (ctx) => {
     bloom: 0.55,
     beats,
     notes: notes.vantage,
+    explore: {
+      cam,
+      pivot: (out) => out.set(0, 0.3, zOf(3)),
+      limits: () => ({ minDist: 2.2, maxDist: 11, minPolar: 0.2, maxPolar: 1.4, floorY: 0.2 }),
+      targets: () => targets.filter((_, i) => head > spans[i].s + 0.05),
+      highlight(id) {
+        const i = id === null ? -1 : targets.findIndex((t) => t.id === id);
+        for (const m of mats) m.uniforms.uHi.value = i;
+      },
+      syncCamera() {
+        for (const m of mats) m.uniforms.uCam.value.copy(cam.position);
+      },
+    },
     update(S) {
       cam.aspect = stage.cssW / stage.cssH;
       cam.fov = ctx.fitFov(32);

@@ -20,6 +20,14 @@ export const ui = {
     aria: (current: "scroll" | "play") => (current === "scroll" ? "Switch to autoplay" : "Switch to scroll mode"),
   },
   replay: "Watch again",
+  explore: {
+    enter: "Explore",
+    leave: "Back to film",
+    help: "Drag to orbit  ·  scroll or pinch to zoom  ·  Tab for hotspots  ·  Esc to return",
+    book: "Book",
+    openProject: "Open project",
+    close: "Close",
+  },
   /** Tag drawn next to illustrative values (CLAUDE.md: Facts). Not in legacy. */
   demoLabel: "DEMO",
   webglError: {
