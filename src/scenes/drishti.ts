@@ -220,6 +220,8 @@ export const createDrishti: SceneFactory = (ctx) => {
       { dur: 1.8, hold: 5 },
     ],
     notes: notes.drishti,
+    // under the stats stack (4 rows from y 400)
+    pill: { slug: drishti.slug, x: 1332, y: 805, delay: 1.8 },
     explore: {
       cam,
       pivot(out) {

@@ -1,0 +1,341 @@
+/* Project panel (over the film) and the standalone /work pages. */
+
+/* ---------- shared project content ---------- */
+.body {
+  container-type: inline-size;
+}
+.head {
+  margin-bottom: 36px;
+}
+.eyebrow {
+  margin: 0 0 14px;
+  font: 500 11px/1.5 var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.18em;
+  color: var(--faint);
+}
+.title {
+  margin: 0;
+  font: 400 64px/0.98 var(--font-serif), Georgia, serif;
+  letter-spacing: -0.015em;
+  color: var(--bone);
+}
+.oneLiner {
+  margin: 14px 0 0;
+  font: italic 400 24px/1.3 var(--font-serif), Georgia, serif;
+  color: var(--dim);
+}
+.meta {
+  margin: 14px 0 0;
+  font: 400 13px/1.5 var(--font-sans), system-ui, sans-serif;
+  color: var(--faint);
+}
+.section {
+  margin: 0;
+  padding: 22px 0 24px;
+  border-top: 1px solid rgba(239, 233, 223, 0.1);
+}
+.label {
+  display: block;
+  margin: 0 0 12px;
+  font: 500 11px/1.4 var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.text {
+  margin: 0 0 12px;
+  font: 300 16px/1.62 var(--font-sans), system-ui, sans-serif;
+  color: var(--dim);
+}
+.text:last-child {
+  margin-bottom: 0;
+}
+.points {
+  margin: 0;
+  padding: 0 0 0 18px;
+  font: 300 16px/1.7 var(--font-sans), system-ui, sans-serif;
+  color: var(--dim);
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 18px 24px;
+  margin: 0;
+}
+.stats dt {
+  font: 400 32px/1.05 var(--font-serif), Georgia, serif;
+  color: var(--bone);
+}
+.stats dd {
+  margin: 4px 0 0;
+  font: 400 13px/1.45 var(--font-sans), system-ui, sans-serif;
+  color: var(--faint);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chips li {
+  padding: 6px 12px;
+  border: 1px solid rgba(239, 233, 223, 0.18);
+  border-radius: 999px;
+  font: 400 13px/1.2 var(--font-sans), system-ui, sans-serif;
+  color: var(--bone);
+}
+.links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.links a {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 0;
+  color: var(--bone);
+  text-decoration: none;
+  font: 400 15px/1.4 var(--font-sans), system-ui, sans-serif;
+}
+.links a:hover .linkUrl {
+  color: var(--bone);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.linkKind {
+  min-width: 56px;
+  font: 500 11px/1.4 var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.linkUrl {
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+.next {
+  padding-top: 22px;
+  border-top: 1px solid rgba(239, 233, 223, 0.1);
+}
+.nextLink {
+  display: inline-flex;
+  flex-direction: column;
+  color: var(--bone);
+  text-decoration: none;
+}
+.nextLink .label {
+  margin-bottom: 6px;
+}
+.nextTitle {
+  font: 400 34px/1.1 var(--font-serif), Georgia, serif;
+  transition: opacity 0.2s;
+}
+.nextLink:hover .nextTitle {
+  opacity: 0.75;
+}
+
+/* architecture flow: one drawing at a time, by the space the content has */
+.flow svg {
+  display: block;
+  overflow: visible;
+}
+.flowRow {
+  width: 100%;
+  max-width: 480px;
+}
+.flowCol {
+  display: none !important;
+  width: 100%;
+  max-width: 280px;
+}
+@container (max-width: 420px) {
+  .flowRow {
+    display: none !important;
+  }
+  .flowCol {
+    display: block !important;
+  }
+}
+.flowBox {
+  fill: rgba(239, 233, 223, 0.04);
+  stroke: rgba(239, 233, 223, 0.28);
+  stroke-width: 1;
+}
+.flowText {
+  fill: var(--bone);
+  font: 500 11px var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.04em;
+}
+.flowArrow line,
+.flowArrow path {
+  fill: none;
+  stroke: rgba(239, 233, 223, 0.45);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* focus, everywhere in here */
+.body a:focus-visible,
+.close:focus-visible,
+.watch:focus-visible,
+.home:focus-visible {
+  outline: 1.5px solid var(--bone);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+/* ---------- the panel over the film ---------- */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(5, 5, 6, 0.5);
+  animation: fadeIn 0.35s ease-out both;
+}
+.panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 21;
+  width: 560px;
+  max-width: 100vw;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 22px 44px 56px;
+  /* glass, but opaque enough that the film's own text never reads through */
+  background: rgba(10, 10, 13, 0.92);
+  border-left: 1px solid rgba(239, 233, 223, 0.12);
+  box-shadow: -30px 0 80px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(22px) saturate(1.2);
+  -webkit-backdrop-filter: blur(22px) saturate(1.2);
+  color: var(--bone);
+  animation: slideIn 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.panel:focus {
+  outline: none;
+}
+.closing.backdrop {
+  animation: fadeOut 0.25s ease-in both;
+}
+.closing.panel {
+  animation: slideOut 0.25s ease-in both;
+}
+.panelBar {
+  position: sticky;
+  top: -22px;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  margin: -22px -44px 8px;
+  padding: 16px 20px 0;
+}
+.close {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(239, 233, 223, 0.18);
+  border-radius: 50%;
+  background: rgba(12, 12, 15, 0.7);
+  color: var(--bone);
+  font: 300 22px/1 var(--font-sans), system-ui, sans-serif;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+.close:hover {
+  border-color: rgba(239, 233, 223, 0.5);
+}
+@media (max-width: 699px) {
+  .panel {
+    width: 100vw;
+    padding: 22px 24px 48px;
+    background: rgba(10, 10, 13, 0.97);
+    border-left: 0;
+  }
+  .panelBar {
+    margin: -22px -24px 8px;
+    padding: 12px 12px 0;
+  }
+  .title {
+    font-size: 52px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .panel,
+  .closing.backdrop,
+  .closing.panel {
+    animation-duration: 0.01s;
+  }
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fadeOut {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes slideIn {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes slideOut {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* ---------- the standalone /work page ---------- */
+.page {
+  min-height: 100vh;
+  padding: 0 max(24px, 5vw) 80px;
+}
+.pageBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 24px 0 64px;
+}
+.home {
+  font: 400 22px/1 var(--font-serif), Georgia, serif;
+  color: var(--bone);
+  text-decoration: none;
+}
+.watch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border: 1px solid rgba(239, 233, 223, 0.3);
+  border-radius: 999px;
+  color: var(--bone);
+  text-decoration: none;
+  font: 500 13px/1 var(--font-sans), system-ui, sans-serif;
+  transition: border-color 0.2s, background 0.2s;
+}
+.watch:hover {
+  border-color: rgba(239, 233, 223, 0.6);
+  background: rgba(239, 233, 223, 0.06);
+}
+.bodyPage {
+  max-width: 760px;
+  margin: 0 auto;
+}
+.bodyPage .title {
+  font-size: clamp(56px, 10vw, 104px);
+}
+.bodyPage .oneLiner {
+  font-size: clamp(22px, 3vw, 30px);
+}

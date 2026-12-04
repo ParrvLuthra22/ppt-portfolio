@@ -388,3 +388,68 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* "Open project": under a project scene's text column, on its last beat */
+.pill {
+  position: fixed;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 18px;
+  border: 1px solid rgba(239, 233, 223, 0.3);
+  border-radius: 999px;
+  background: rgba(12, 12, 15, 0.55);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--bone);
+  font: 500 13px/1 var(--font-sans), system-ui, sans-serif;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  transition: opacity 0.5s, transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 0.5s, border-color 0.2s, background 0.2s;
+}
+.pillOn {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 0.5s, transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s, border-color 0.2s, background 0.2s;
+}
+.pill:hover {
+  border-color: rgba(239, 233, 223, 0.6);
+  background: rgba(239, 233, 223, 0.08);
+}
+.pill:focus-visible {
+  outline: 1.5px solid var(--bone);
+  outline-offset: 3px;
+}
+.pillArrow {
+  transition: transform 0.2s;
+}
+.pill:hover .pillArrow {
+  transform: translateX(3px);
+}
+.pillKey {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid rgba(239, 233, 223, 0.22);
+  border-radius: 5px;
+  color: var(--faint);
+  font: 500 10px/1 var(--font-mono), ui-monospace, monospace;
+}
+@media (pointer: coarse) {
+  .pillKey {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pill,
+  .pillOn {
+    transform: none;
+  }
+}

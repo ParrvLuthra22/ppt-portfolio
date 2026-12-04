@@ -163,6 +163,8 @@ export const createVantage: SceneFactory = (ctx) => {
     bloom: 0.55,
     beats,
     notes: notes.vantage,
+    // under the stats stack (3 rows from y 430)
+    pill: { slug: vantage.slug, x: 1332, y: 722, delay: 1.8 },
     explore: {
       cam,
       pivot: (out) => out.set(0, 0.3, zOf(3)),

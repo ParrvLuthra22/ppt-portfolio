@@ -100,6 +100,8 @@ export const createUpsosh: SceneFactory = (ctx) => {
       { dur: 3.2, hold: 4.6 },
     ],
     notes: notes.upsosh,
+    // under the stack line
+    pill: { slug: upsosh.slug, x: 144, y: 826, delay: 2.8 },
     explore: {
       cam,
       pivot: (out) => out.set(0, 0, -0.2),

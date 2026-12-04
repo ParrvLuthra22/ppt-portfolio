@@ -31,18 +31,28 @@ const mono = JetBrains_Mono({
   adjustFontFallback: false,
 });
 
+/** Absolute base for share-card URLs: the production domain on Vercel, localhost otherwise. */
+const site = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : "http://localhost:3000";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(site),
   title: ui.pageTitle,
   description: profile.headline,
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children, panel }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
       className={`${serif.variable} ${sans.variable} ${mono.variable}`}
     >
-      <body>{children}</body>
+      <body>
+        {children}
+        {/* /work/<slug> opened from inside the film renders here, over the canvas */}
+        {panel}
+      </body>
     </html>
   );
 }

@@ -28,6 +28,28 @@ export const ui = {
     openProject: "Open project",
     close: "Close",
   },
+  /** Project panels and the standalone /work pages. Not in legacy. */
+  work: {
+    openProject: "Open project",
+    openProjectAria: (title: string) => `Open project: ${title}`,
+    /** Key that opens the panel from the film. */
+    key: "O",
+    close: "Close",
+    closeAria: "Close project",
+    role: "Role",
+    whatItDoes: "What it does",
+    numbers: "In numbers",
+    architecture: "Architecture",
+    architectureAria: (steps: readonly string[]) => `Architecture, in order: ${steps.join(", then ")}.`,
+    stack: "Stack",
+    links: "Links",
+    github: "GitHub",
+    live: "Live",
+    next: "Next project",
+    watch: "Watch the film",
+    home: profile.name,
+    pageTitle: (project: string) => `${project} — ${profile.name}`,
+  },
   /** Tag drawn next to illustrative values (CLAUDE.md: Facts). Not in legacy. */
   demoLabel: "DEMO",
   webglError: {

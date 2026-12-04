@@ -110,6 +110,11 @@ export interface Scene {
   pick?(x: number, y: number): string | null;
   /** Present when the scene supports Explore mode. */
   readonly explore?: ExploreSpec;
+  /**
+   * The "Open project" pill: shown on the last beat, from `delay` seconds in,
+   * with its top-left at (x, y) in stage units, under the scene's text column.
+   */
+  readonly pill?: { readonly slug: string; readonly x: number; readonly y: number; readonly delay: number };
   dispose(): void;
 }
 

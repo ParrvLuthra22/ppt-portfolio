@@ -173,6 +173,8 @@ export const createVesper: SceneFactory = (ctx) => {
     bloom: 0.38,
     beats,
     notes: notes.vesper,
+    // the last beat is Friday's: under its closing line
+    pill: { slug: friday.slug, x: 144, y: 800, delay: 2.6 },
     explore: {
       cam,
       pivot: (out) => out.set(0, 0, 0),

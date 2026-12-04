@@ -28,6 +28,11 @@ export const chapters = [
   { id: "contact", label: "Contact", items: [] },
 ] as const satisfies readonly Chapter[];
 
+/** The chapter that presents a project or job (the film opens there from its work page). */
+export function chapterOf(slug: string): ChapterId {
+  return chapters.find((c) => (c.items as readonly string[]).includes(slug))?.id ?? "intro";
+}
+
 /** Position of a chapter in the deck (0-based). */
 export function chapterIndex(id: ChapterId): number {
   return chapters.findIndex((c) => c.id === id);

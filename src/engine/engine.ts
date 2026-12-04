@@ -8,7 +8,7 @@ import { startLoop } from "./loop";
 import { createGL, createPostPasses, pass, raw, Tracker } from "./passes";
 import { createRenderer, destroyRenderer, rendererStats, Resolution } from "./renderer";
 import { createStage, fitFov, project } from "./stage";
-import { barFills, deckControls, deckStore, exploreCard, type DeckMode, type LinkBox } from "./store";
+import { barFills, deckControls, deckStore, exploreCard, pillButton, type DeckMode, type LinkBox } from "./store";
 import { buildTargets, disposeTargets, type Targets } from "./targets";
 import { Layer, loadFonts, resolveFonts } from "./text";
 import { Timeline } from "./timeline";
@@ -116,7 +116,8 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
   let hashReady = false;
   /** Keeps #chapter in the URL without adding history entries; the intro has none. */
   const syncHash = () => {
-    if (!hashReady) return;
+    // /work/<slug> is open over the film: the URL belongs to the panel
+    if (!hashReady || location.pathname !== "/") return;
     const want = deck.cur === 0 ? "" : `#${keys[deck.cur]}`;
     if (location.hash !== want) history.replaceState(history.state, "", want || location.pathname + location.search);
   };
@@ -143,12 +144,24 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
         deckStore.set({ card: v && { id: v.id, title: v.title, body: v.body, demo: !!v.demo, action: v.action?.label ?? null } }),
       focus: (title) => deckStore.set({ exploreFocus: title }),
       done: () => {
-        driver.unlock();
+        if (!panelOpen) driver.unlock();
         deckStore.set({ exploring: false, card: null, exploreFocus: "" });
       },
     },
     () => driver.reducedMotion,
   );
+
+  /** A project panel is open over the film: hold the film and leave the keyboard to the panel. */
+  let panelOpen = false;
+  /** Scene text opacity under a panel: it fades out over 0.3 s so nothing reads through the glass. */
+  let panelTextA = 1;
+  function setPanel(open: boolean): void {
+    if (open === panelOpen) return;
+    panelOpen = open;
+    if (open) driver.lock();
+    else if (!explore.held) driver.unlock();
+    deckStore.set({ panelOpen: open });
+  }
 
   /** E / the Explore button: hold the film and hand over the camera, or ease back to the shot. */
   function toggleExplore(): void {
@@ -257,6 +270,26 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     }
   }
 
+  let pillKey = "";
+  /**
+   * The "Open project" pill: on the scene's last beat, once its text is in.
+   * It stays up (under the backdrop) while its panel is open, so focus can return to it.
+   */
+  function showPill(sc: Scene, inTransition: boolean): void {
+    const st = deck.st[deck.cur];
+    const p = sc.pill;
+    const on = !!p && !inTransition && !explore.held && st.beat === sc.beats.length - 1 && st.bt >= p.delay;
+    if (p) {
+      const box = { slug: p.slug, x: Math.round(stage.ox + p.x * stage.s), y: Math.round(stage.oy + p.y * stage.s) };
+      const key = `${box.slug} ${box.x} ${box.y}`;
+      if (key !== pillKey) {
+        pillKey = key;
+        deckStore.set({ pill: box });
+      }
+    }
+    deckStore.set({ pillOn: on });
+  }
+
   /**
    * live: driven by the animation loop (scroll or autoplay). The debug step()
    * hook passes false and always advances like legacy, for repeatable frames.
@@ -267,8 +300,10 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     mouse.x += (mouse.tx - mouse.x) * Math.min(1, dt * 2.5);
     mouse.y += (mouse.ty - mouse.y) * Math.min(1, dt * 2.5);
     const frozen = debug.manual || debugParam();
-    if (explore.held) {
-      // Explore holds the film where it is; ambient motion keeps running
+    panelTextA = clamp(panelTextA + (panelOpen ? -dt : dt) / 0.3);
+    const textA = Math.min(explore.textA, panelTextA);
+    if (explore.held || panelOpen) {
+      // Explore and project panels hold the film where it is; ambient motion keeps running
       if (!frozen) drift += dt;
     } else if (live && mode === "scroll") {
       deck.setTime(tl, driver.T);
@@ -300,12 +335,12 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
       const L = layers[slot],
         g = L.begin(stage);
       sc.text(g, S);
-      if (i === deck.cur && explore.textA < 1) {
-        // fade the scene's text out while exploring (scrims included)
+      if (i === deck.cur && textA < 1) {
+        // fade the scene's text out while exploring or under a panel (scrims included)
         g.save();
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.globalCompositeOperation = "destination-in";
-        g.fillStyle = `rgba(0,0,0,${explore.textA})`;
+        g.fillStyle = `rgba(0,0,0,${textA})`;
         g.fillRect(0, 0, g.canvas.width, g.canvas.height);
         g.restore();
       }
@@ -335,6 +370,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     }
     const cur = scenes[deck.cur];
     showLinks((!tr && !explore.held && cur.link && cur.link()) || []);
+    showPill(cur, !!tr);
     deckStore.set({ ended: deck.ended, inTransition: !!tr, exploreAvailable: !tr && !!cur.explore });
   }
 
@@ -351,6 +387,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (panelOpen) return; // the panel owns the keyboard
     const t = e.target;
     if (t instanceof Element && t.closest("a,button") && (e.key === "Enter" || e.key === " ")) return;
     if (explore.active) {
@@ -366,6 +403,9 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     if (e.key === "e" || e.key === "E") {
       interact();
       toggleExplore();
+      e.preventDefault();
+    } else if ((e.key === "o" || e.key === "O") && deckStore.get().pillOn) {
+      pillButton.current?.click();
       e.preventDefault();
     } else if (["ArrowRight", "ArrowDown", "PageDown", "Enter"].includes(e.key)) {
       interact();
@@ -390,8 +430,11 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     }
   };
   const onHash = () => {
-    const i = keys.indexOf(decodeURIComponent(location.hash.slice(1)) as (typeof keys)[number]);
-    goChapter(Math.max(0, i));
+    if (panelOpen) return;
+    const i = Math.max(0, keys.indexOf(decodeURIComponent(location.hash.slice(1)) as (typeof keys)[number]));
+    // closing a panel goes back from /work/<slug> to /#<chapter>: already there, stay on the beat
+    if (i === deck.cur) return;
+    goChapter(i);
   };
   /* The mobile address bar resizes the viewport as it slides; rebuild targets once it settles. */
   let resizeTimer = 0;
@@ -419,6 +462,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     toggleExplore,
     cardAction: () => explore.runAction(),
     closeCard: () => explore.closeCard(),
+    setPanel,
   };
 
   /* ---------- debug hooks ---------- */

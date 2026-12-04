@@ -10,6 +10,7 @@ import { Hint } from "./Hint";
 import { LinkOverlay } from "./LinkOverlay";
 import { ModeToggle } from "./ModeToggle";
 import { Notes } from "./Notes";
+import { Pill, RouterBridge } from "./Pill";
 import { ReplayButton } from "./ReplayButton";
 import { useDeck } from "./useDeck";
 
@@ -39,6 +40,8 @@ export default function DeckCanvas() {
       <ReplayButton />
       <ExploreButton />
       <ExploreCard />
+      <Pill />
+      <RouterBridge />
       {failed && (
         <div className={styles.err}>
           <div>

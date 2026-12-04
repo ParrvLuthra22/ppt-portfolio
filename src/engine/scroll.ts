@@ -77,9 +77,13 @@ export class ScrollDriver {
 
   private locked = false;
   private lockY = 0;
-  private blockTouch = (e: TouchEvent) => e.preventDefault();
+  /** Blocks touch scrolling of the page, but not of panels that scroll themselves. */
+  private blockTouch = (e: TouchEvent) => {
+    if (e.target instanceof Element && e.target.closest("[data-lenis-prevent]")) return;
+    e.preventDefault();
+  };
 
-  /** Explore mode: the page scroll must not move the film. */
+  /** Explore mode and project panels: the page scroll must not move the film. */
   lock(): void {
     if (this.locked) return;
     this.locked = true;

@@ -32,6 +32,13 @@ export interface CardSnapshot {
   action: string | null;
 }
 
+/** The "Open project" pill, in CSS pixels. Kept while hidden so it can fade out. */
+export interface PillSnapshot {
+  slug: string;
+  x: number;
+  y: number;
+}
+
 export interface DeckSnapshot {
   status: "loading" | "ready" | "failed";
   chapters: readonly ChapterInfo[];
@@ -49,6 +56,10 @@ export interface DeckSnapshot {
   card: CardSnapshot | null;
   /** Title of the hotspot keyboard focus is on, for screen readers. */
   exploreFocus: string;
+  pill: PillSnapshot | null;
+  pillOn: boolean;
+  /** A project panel is open over the film. */
+  panelOpen: boolean;
 }
 
 const initial: DeckSnapshot = {
@@ -66,6 +77,9 @@ const initial: DeckSnapshot = {
   exploring: false,
   card: null,
   exploreFocus: "",
+  pill: null,
+  pillOn: false,
+  panelOpen: false,
 };
 
 let snap = initial;
@@ -103,7 +117,12 @@ export interface DeckControls {
   toggleExplore(): void;
   cardAction(): void;
   closeCard(): void;
+  /** The project panel opened or closed: hold the film while it is up. */
+  setPanel(open: boolean): void;
 }
+
+/** The "Open project" pill; key O clicks it. */
+export const pillButton: { current: HTMLButtonElement | null } = { current: null };
 
 /** Explore-mode card element; the engine positions it every frame, outside React. */
 export const exploreCard: { current: HTMLElement | null } = { current: null };

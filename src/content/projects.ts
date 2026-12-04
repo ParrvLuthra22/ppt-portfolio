@@ -381,6 +381,19 @@ export const projects = {
 
 export type ProjectSlug = keyof typeof projects;
 
+/** Every project, in deck order: the order of the work pages and of "Next project". */
+export const projectList: readonly Project[] = Object.values(projects);
+
+export function getProject(slug: string): Project | undefined {
+  return Object.hasOwn(projects, slug) ? projects[slug as ProjectSlug] : undefined;
+}
+
+/** The project after this one, wrapping round to the first. */
+export function nextProject(slug: string): Project {
+  const i = projectList.findIndex((p) => p.slug === slug);
+  return projectList[(i + 1) % projectList.length];
+}
+
 /** Wall cards in legacy order (two per beat). */
 export const wallProjects = [
   creatorlyff,
