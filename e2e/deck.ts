@@ -24,7 +24,11 @@ export async function openManual(browser: Browser, url: string, errors: string[]
   page.on("pageerror", (e) => errors.push(`${label} pageerror: ${e.message}`));
   await page.goto(url, { waitUntil: "networkidle" });
   await page.waitForFunction(() => !!window.__deck, null, { timeout: 60_000 });
-  await page.waitForTimeout(3000); // fonts in, loading screen gone
+  // Both decks tilt the camera toward the pointer. Headless Chromium sometimes sends a synthetic
+  // pointermove from (0,0), which swings the camera to the corner in one deck and not the other;
+  // parking the pointer at the centre pins the parallax at zero in both, before the real-time run.
+  await page.mouse.move(800, 450);
+  await page.waitForTimeout(3000); // fonts in, loading screen gone, smoothed pointer settled at 0
   await page.evaluate(() => {
     if (window.__deck) window.__deck.manual = true;
   });

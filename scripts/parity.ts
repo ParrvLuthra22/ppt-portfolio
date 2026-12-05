@@ -70,6 +70,7 @@ async function openDeck(browser: Browser, url: string, errors: string[], label: 
   page.on("pageerror", (e) => errors.push(`${label}: ${e.message}`));
   await page.goto(url, { waitUntil: "networkidle" });
   await page.waitForFunction(() => !!window.__deck, null, { timeout: 60000 });
+  await page.mouse.move(W / 2, H / 2); // pointer parallax at zero in both decks (see e2e/deck.ts)
   await page.waitForTimeout(3000); // fonts in, loading screen gone
   await page.evaluate(() => {
     if (window.__deck) window.__deck.manual = true;
