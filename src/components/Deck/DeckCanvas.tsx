@@ -12,6 +12,7 @@ import { ModeToggle } from "./ModeToggle";
 import { Demos } from "@/components/Demos";
 import { Notes } from "./Notes";
 import { Pill, RouterBridge } from "./Pill";
+import { ChapterViews } from "@/components/Analytics/ChapterViews";
 import { Announcer } from "./Announcer";
 import { ChapterPicker, Portrait, SkipLink } from "./Portrait";
 import { ReplayButton } from "./ReplayButton";
@@ -48,6 +49,7 @@ export default function DeckCanvas() {
       <Demos />
       <RouterBridge />
       <Announcer />
+      <ChapterViews />
     </>
   );
 }

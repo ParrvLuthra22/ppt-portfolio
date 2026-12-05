@@ -1,4 +1,5 @@
 "use client";
+import { analytics } from "@/components/Analytics/events";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ui } from "@/content";
@@ -39,6 +40,7 @@ export function PanelShell({ children }: { children: ReactNode }) {
 
   // a new project in the same panel ("Next project"): back to the top, focus on the panel
   useEffect(() => {
+    analytics.panelOpen(pathname.split("/").pop() ?? "");
     const el = panel.current;
     if (!el) return;
     el.scrollTop = 0;

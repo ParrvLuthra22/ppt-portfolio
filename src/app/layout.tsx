@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Instrument_Serif, Inter_Tight, JetBrains_Mono } from "next/font/google";
+import { SiteAnalytics } from "@/components/Analytics/SiteAnalytics";
 import { MODE_SCRIPT } from "@/components/Static/mode";
 import { personSchema, seo } from "@/content";
 import { SITE_URL } from "./site";
@@ -64,6 +65,7 @@ export default function RootLayout({ children, panel }: LayoutProps<"/">) {
         {children}
         {/* /work/<slug> opened from inside the film renders here, over the canvas */}
         {panel}
+        <SiteAnalytics />
       </body>
     </html>
   );

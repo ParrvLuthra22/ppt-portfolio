@@ -14,6 +14,7 @@ export function LinkOverlay() {
             key={l.href}
             className={styles.link}
             href={l.href}
+            data-contact
             aria-label={l.label}
             target={mail ? undefined : "_blank"}
             rel={mail ? undefined : "noopener"}

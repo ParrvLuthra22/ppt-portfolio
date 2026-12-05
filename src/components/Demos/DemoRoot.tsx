@@ -1,5 +1,6 @@
 "use client";
 import { useRef, type ReactNode } from "react";
+import { analytics } from "@/components/Analytics/events";
 import { demos, ui } from "@/content";
 import { deckControls, demoDock, type DemoId } from "@/engine/store";
 import { useDeck } from "@/components/Deck/useDeck";
@@ -43,7 +44,10 @@ export function DemoRoot({
       data-demo={id}
       data-engaged={engaged || undefined}
       data-lenis-prevent
-      onFocus={() => deckControls.current?.setDemo(true)}
+      onFocus={() => {
+        deckControls.current?.setDemo(true);
+        analytics.demoUsed(id);
+      }}
       onBlur={(e) => {
         if (e.relatedTarget instanceof Node && root.current?.contains(e.relatedTarget)) return;
         // a control that goes away or is disabled drops focus for a moment before the demo moves it on: wait a frame
@@ -60,6 +64,7 @@ export function DemoRoot({
       onPointerDown={(e) => {
         // touch and Safari don't focus buttons on tap: engage the demo anyway
         if (!root.current?.contains(document.activeElement)) deckControls.current?.setDemo(true);
+        analytics.demoUsed(id);
         e.stopPropagation();
       }}
       onClick={(e) => e.stopPropagation()}
