@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { chapters, getProject, jobs, profile, scenes, SEP, ui, wallProjects, type ChapterId, type Project } from "@/content";
-import { LiteBar } from "./LiteBar";
+import { LiteBar, LiteNote } from "./LiteBar";
 import styles from "./Static.module.css";
 
 /** Section ids: "read-" keeps them apart from the film's #chapter hashes. */
@@ -67,8 +67,9 @@ export function StaticSite() {
     upsosh: [c.upsosh.marketLines.join(" "), c.upsosh.pricingLines.join(" ")],
   };
   return (
-    <div id="read" className={styles.static} aria-label={ui.lite.label} role="region">
+    <main id="read" className={styles.static} aria-label={ui.lite.label}>
       <LiteBar />
+      <LiteNote />
       <header className={styles.intro} id={readId("intro")}>
         <h1 className={styles.name}>{profile.name}</h1>
         <p className={styles.headline}>{profile.headline}</p>
@@ -172,6 +173,6 @@ export function StaticSite() {
         </ul>
         <p className={styles.stack}>{c.contact.footer}</p>
       </footer>
-    </div>
+    </main>
   );
 }

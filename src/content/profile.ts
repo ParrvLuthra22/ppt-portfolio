@@ -7,7 +7,7 @@ export const contact = {
   links: [
     { label: "parrvcodes@gmail.com", href: "mailto:parrvcodes@gmail.com", ariaLabel: "Email parrvcodes@gmail.com" },
     { label: "LinkedIn", href: "https://www.linkedin.com/in/parrv-luthra-73372b322", ariaLabel: "LinkedIn profile" },
-    { label: "github.com/ParrvLuthra22", href: "https://github.com/ParrvLuthra22", ariaLabel: "GitHub profile" },
+    { label: "github.com/ParrvLuthra22", href: "https://github.com/ParrvLuthra22", ariaLabel: "GitHub profile: github.com/ParrvLuthra22" },
   ],
   availability: "Open to applied AI roles and remote internships",
 } as const satisfies Contact;

@@ -44,6 +44,18 @@
   font-size: 15px;
   color: var(--dim);
 }
+/* the note shows in text mode only, with the one reason the head script recorded */
+:global(html:not([data-lite])) .bar,
+.why,
+:global(html[data-lite="webgl"]) .watch {
+  display: none;
+}
+:global(html[data-lite="asked"]) .why[data-why="asked"],
+:global(html[data-lite="save-data"]) .why[data-why="save-data"],
+:global(html[data-lite="slow"]) .why[data-why="slow"],
+:global(html[data-lite="webgl"]) .why[data-why="webgl"] {
+  display: inline;
+}
 .bar a {
   display: inline-flex;
   align-items: center;
