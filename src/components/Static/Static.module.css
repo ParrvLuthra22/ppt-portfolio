@@ -135,6 +135,8 @@
 }
 .projectTitle a,
 .cardTitle a {
+  display: inline-block;
+  min-height: 44px;
   text-decoration: none;
 }
 .projectTitle a:hover,

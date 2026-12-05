@@ -272,7 +272,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
       href: l.href,
       label: l.label,
       x: stage.ox + l.x * stage.s,
-      y: stage.oy + l.y * stage.s,
+      y: stage.top + stage.oy + l.y * stage.s,
       w: l.w * stage.s,
       h: l.h * stage.s,
     }));
@@ -293,7 +293,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     const p = sc.pill;
     const on = !!p && !inTransition && !explore.held && !demoEngaged && st.beat === sc.beats.length - 1 && st.bt >= p.delay;
     if (p) {
-      const box = { slug: p.slug, x: Math.round(stage.ox + p.x * stage.s), y: Math.round(stage.oy + p.y * stage.s) };
+      const box = { slug: p.slug, x: Math.round(stage.ox + p.x * stage.s), y: Math.round(stage.top + stage.oy + p.y * stage.s) };
       const key = `${box.slug} ${box.x} ${box.y}`;
       if (key !== pillKey) {
         pillKey = key;
@@ -316,13 +316,13 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     const el = demoDock.current;
     if (el && dm) {
       const [x, y] = dm.dock();
-      el.style.transform = `translate3d(${Math.round(stage.ox + x * stage.s)}px, ${Math.round(stage.oy + y * stage.s)}px, 0)`;
+      el.style.transform = `translate3d(${Math.round(stage.ox + x * stage.s)}px, ${Math.round(stage.top + stage.oy + y * stage.s)}px, 0)`;
       // the stage mapping, for anything a demo pins to the window in stage units
       const root = el.parentElement;
       if (root) {
         root.style.setProperty("--s", stage.s.toFixed(4));
         root.style.setProperty("--ox", `${Math.round(stage.ox)}px`);
-        root.style.setProperty("--oy", `${Math.round(stage.oy)}px`);
+        root.style.setProperty("--oy", `${Math.round(stage.top + stage.oy)}px`);
       }
     }
   }
@@ -435,7 +435,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     interact();
     if (deckStore.get().demo) {
       // a mini-demo can claim clicks on the canvas (a Vantage span)
-      if (scenes[deck.cur].demo?.click?.(e.clientX, e.clientY)) {
+      if (scenes[deck.cur].demo?.click?.(e.clientX, e.clientY - stage.top)) {
         focusDemo();
         return;
       }
@@ -510,12 +510,12 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
   const onResize = () => {
     clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(() => {
-      if (innerWidth !== stage.cssW || innerHeight !== stage.cssH) resize();
+      if (innerWidth !== stage.winW || innerHeight !== stage.winH) resize();
     }, 150);
   };
   const onMove = (e: PointerEvent) => {
     mouse.tx = (e.clientX / stage.cssW) * 2 - 1;
-    mouse.ty = -((e.clientY / stage.cssH) * 2 - 1);
+    mouse.ty = -(((e.clientY - stage.top) / stage.cssH) * 2 - 1);
   };
   canvas.addEventListener("pointerdown", onDown);
   canvas.addEventListener("click", onClick);

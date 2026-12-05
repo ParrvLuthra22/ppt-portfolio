@@ -32,8 +32,16 @@ export class Resolution {
   private slowFor = 0;
 
   apply(R: WebGLRenderer, st: Stage): void {
+    st.winW = innerWidth;
+    st.winH = innerHeight;
+    // portrait touch screens: the film plays letterboxed, in a 16:9 band across the middle
+    const letterbox = innerHeight > innerWidth && matchMedia("(pointer: coarse)").matches;
     st.cssW = innerWidth;
-    st.cssH = innerHeight;
+    st.cssH = letterbox ? Math.round((innerWidth * STAGE_H) / STAGE_W) : innerHeight;
+    st.top = letterbox ? Math.round((innerHeight - st.cssH) / 2) : 0;
+    const style = R.domElement.style;
+    style.top = letterbox ? `${st.top}px` : "";
+    style.height = letterbox ? `${st.cssH}px` : "";
     st.DPR = Math.min(devicePixelRatio || 1, st.cssW * st.cssH > 2.4e6 ? 1 : this.dprCap);
     R.setPixelRatio(st.DPR);
     R.setSize(st.cssW, st.cssH, false);

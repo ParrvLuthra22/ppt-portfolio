@@ -775,3 +775,85 @@
     animation: none;
   }
 }
+
+/* touch: every control at least 44 px */
+@media (pointer: coarse) {
+  .ghost,
+  .approve,
+  .send,
+  .icon,
+  .x,
+  .voice {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .icon {
+    width: 44px;
+    height: 44px;
+  }
+  .input {
+    min-height: 44px;
+  }
+  .range {
+    height: 44px;
+  }
+}
+
+/* short landscape screens (phones on their side): a compact card pinned top right, scrolling if it must */
+@media (max-height: 520px) and (min-width: 700px) {
+  .upsosh {
+    transform: none !important;
+    will-change: auto; /* or the card's position: fixed would be relative to this anchor */
+  }
+  .upsosh .dock {
+    position: fixed;
+    top: 8px;
+    right: 8px;
+    left: auto;
+    width: 340px;
+    max-height: calc(100dvh - 16px);
+    overflow: auto;
+    padding: 12px 16px 14px;
+    transform: none;
+  }
+  .upsosh .head {
+    margin-bottom: 8px;
+  }
+  .event {
+    font-size: 26px;
+  }
+  .kicker {
+    margin-bottom: 6px;
+  }
+  .meta,
+  .lines > div,
+  .guests legend {
+    font-size: 14px;
+  }
+  .lines > div {
+    padding: 3px 0;
+  }
+  .rows {
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+  .payBtn {
+    min-height: 44px;
+    margin-top: 8px;
+    font-size: 16px;
+  }
+  .sheet {
+    position: fixed;
+    inset: 8px 8px auto auto;
+    width: 340px;
+    max-height: calc(100dvh - 16px);
+    padding: 14px 16px;
+    border-radius: 16px;
+  }
+  .root:not([data-engaged]) .upsosh .meta,
+  .root:not([data-engaged]) .upsosh .guests,
+  .root:not([data-engaged]) .upsosh .lines,
+  .root:not([data-engaged]) .upsosh .bookedNote {
+    display: none;
+  }
+}

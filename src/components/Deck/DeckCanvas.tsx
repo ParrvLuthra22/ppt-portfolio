@@ -12,6 +12,7 @@ import { ModeToggle } from "./ModeToggle";
 import { Demos } from "@/components/Demos";
 import { Notes } from "./Notes";
 import { Pill, RouterBridge } from "./Pill";
+import { ChapterPicker, Portrait } from "./Portrait";
 import { ReplayButton } from "./ReplayButton";
 
 /** Mounts the canvas and owns the single engine instance (see acquireEngine). */
@@ -32,6 +33,8 @@ export default function DeckCanvas() {
       {/* in normal flow, so the document is as long as the film; the engine sets its height */}
       <div ref={spacer} className={styles.spacer} aria-hidden />
       <ChapterBar />
+      <ChapterPicker />
+      <Portrait />
       <Hint />
       <ModeToggle />
       <Notes keys={sceneKeys} />

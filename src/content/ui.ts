@@ -8,11 +8,9 @@ export const ui = {
   /** Play mode (legacy autoplay). */
   hint: "Click or → to skip ahead · Space to pause · the bar below jumps to any project",
   hintTouch: "Tap to skip ahead",
-  hintTouchPortrait: "Tap to skip ahead · Turn your phone sideways for the full view",
   /** Scroll mode (the default). */
   hintScroll: "Scroll to play · Space for autoplay · the bar below jumps to any project",
   hintScrollTouch: "Swipe up to play",
-  hintScrollTouchPortrait: "Swipe up to play · Turn your phone sideways for the full view",
   mode: {
     scroll: "Scroll",
     play: "Play",
@@ -20,6 +18,14 @@ export const ui = {
     aria: (current: "scroll" | "play") => (current === "scroll" ? "Switch to autoplay" : "Switch to scroll mode"),
   },
   replay: "Watch again",
+  /** Portrait phones: the film plays letterboxed, with a way to the text version. Not in legacy. */
+  portrait: {
+    rotate: "Rotate for the full film",
+    readInstead: "Read instead",
+    readInsteadAria: "Read the portfolio as text instead",
+    chapter: "Chapter",
+    chapterAria: "Go to chapter",
+  },
   explore: {
     enter: "Explore",
     leave: "Back to film",

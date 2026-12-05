@@ -108,6 +108,7 @@ export interface SceneDemo {
   /** The dock's anchor point, in stage units; each demo lays itself out around it. */
   dock(): readonly [number, number];
   /** A click on the canvas while the demo is shown (CSS px); true if the demo used it. */
+  /** x from the window's left, y from the canvas top (they differ when the film is letterboxed). */
   click?(x: number, y: number): boolean;
 }
 

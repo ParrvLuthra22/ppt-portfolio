@@ -95,6 +95,7 @@
   display: flex;
   align-items: baseline;
   gap: 12px;
+  min-height: 44px;
   padding: 8px 0;
   color: var(--bone);
   text-decoration: none;
@@ -237,8 +238,8 @@
 .close {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border: 1px solid rgba(239, 233, 223, 0.18);
   border-radius: 50%;
   background: rgba(12, 12, 15, 0.7);
@@ -309,6 +310,9 @@
   padding: 24px 0 64px;
 }
 .home {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   font: 400 22px/1 var(--font-serif), Georgia, serif;
   color: var(--bone);
   text-decoration: none;
@@ -317,6 +321,7 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  min-height: 44px;
   padding: 10px 18px;
   border: 1px solid rgba(239, 233, 223, 0.3);
   border-radius: 999px;

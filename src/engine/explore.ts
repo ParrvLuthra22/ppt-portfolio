@@ -228,13 +228,13 @@ export class ExploreController {
     const W = this.stage.cssW,
       H = this.stage.cssH;
     const x = (p.x * 0.5 + 0.5) * W,
-      y = (-p.y * 0.5 + 0.5) * H;
+      y = this.stage.top + (-p.y * 0.5 + 0.5) * H;
     const behind = p.z > 1;
     const w = el.offsetWidth,
       h = el.offsetHeight,
       gap = 22;
     const left = x + gap + w > W - 16 ? x - gap - w : x + gap;
-    el.style.transform = `translate(${Math.round(clamp(left, 16, W - w - 16))}px, ${Math.round(clamp(y - h / 2, 16, H - h - 70))}px)`;
+    el.style.transform = `translate(${Math.round(clamp(left, 16, W - w - 16))}px, ${Math.round(clamp(y - h / 2, 16, this.stage.winH - h - 70))}px)`;
     el.style.visibility = behind ? "hidden" : "visible";
   }
 
@@ -288,7 +288,7 @@ export class ExploreController {
   /* ------------------------------------------------------------ pointer */
 
   private setNdc(x: number, y: number): void {
-    this.ndc.set((x / this.stage.cssW) * 2 - 1, -(y / this.stage.cssH) * 2 + 1);
+    this.ndc.set((x / this.stage.cssW) * 2 - 1, -((y - this.stage.top) / this.stage.cssH) * 2 + 1);
   }
 
   private onWheel = (e: WheelEvent) => {
