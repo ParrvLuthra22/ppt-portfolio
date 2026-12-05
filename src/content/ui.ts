@@ -37,6 +37,8 @@ export const ui = {
   work: {
     openProject: "Open project",
     openProjectAria: (title: string) => `Open project: ${title}`,
+    /** The pill in chapters with more than one project names the one it opens. */
+    openNamed: (title: string) => `Open ${title}`,
     /** Key that opens the panel from the film. */
     key: "O",
     close: "Close",

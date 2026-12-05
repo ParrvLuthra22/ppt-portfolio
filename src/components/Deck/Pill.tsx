@@ -19,7 +19,7 @@ export function RouterBridge() {
   return null;
 }
 
-/** "Open project" under a project scene's text column, from its last beat (key O). */
+/** "Open project" under a project scene's text column (key O); in shared chapters it names the beat's project. */
 export function Pill() {
   const pill = useDeck((s) => s.pill);
   const on = useDeck((s) => s.pillOn);
@@ -41,7 +41,7 @@ export function Pill() {
         deckActions.openProject(project.slug);
       }}
     >
-      {ui.work.openProject}
+      {pill.named ? ui.work.openNamed(project.title) : ui.work.openProject}
       <span aria-hidden className={styles.pillArrow}>
         →
       </span>

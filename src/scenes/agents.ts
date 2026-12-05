@@ -90,8 +90,8 @@ export const createAgents: SceneFactory = (ctx) => {
     key: "agents",
     exp: 1.1,
     bloom: 0.65,
-    // the last beat is Anvil's: under its paragraph, right of the title
-    pill: { slug: anvil.slug, x: 614, y: 846, delay: 3.2 },
+    // beat 0 is the headline (no pill), beat 1 MMAS (under its stack line), beat 2 Anvil (under its paragraph)
+    pill: [null, { slug: mmas.slug, x: 144, y: 730, delay: 2.6 }, { slug: anvil.slug, x: 614, y: 846, delay: 3.2 }],
     explore: {
       cam,
       pivot(out) {

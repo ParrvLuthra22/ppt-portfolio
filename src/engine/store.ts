@@ -38,6 +38,8 @@ export interface CardSnapshot {
 /** The "Open project" pill, in CSS pixels. Kept while hidden so it can fade out. */
 export interface PillSnapshot {
   slug: string;
+  /** The label names the project ("Open Vesper"): set in chapters with more than one. */
+  named: boolean;
   x: number;
   y: number;
 }

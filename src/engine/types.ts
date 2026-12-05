@@ -114,6 +114,14 @@ export interface SceneDemo {
   click?(x: number, y: number): boolean;
 }
 
+/** Where the "Open project" pill sits: top-left at (x, y) in stage units, from `delay` seconds into its beat. */
+export interface PillSpec {
+  readonly slug: string;
+  readonly x: number;
+  readonly y: number;
+  readonly delay: number;
+}
+
 export interface Scene {
   readonly key: ChapterId;
   /** Exposure and bloom strength for the post pass. */
@@ -129,10 +137,11 @@ export interface Scene {
   /** Present when the scene supports Explore mode. */
   readonly explore?: ExploreSpec;
   /**
-   * The "Open project" pill: shown on the last beat, from `delay` seconds in,
-   * with its top-left at (x, y) in stage units, under the scene's text column.
+   * The "Open project" pill. One spec: shown on the last beat only. A list (chapters
+   * with more than one project): one entry per beat, null for no pill, and the
+   * label names the project. See PillSpec.
    */
-  readonly pill?: { readonly slug: string; readonly x: number; readonly y: number; readonly delay: number };
+  readonly pill?: PillSpec | readonly (PillSpec | null)[];
   readonly demo?: SceneDemo;
   dispose(): void;
 }

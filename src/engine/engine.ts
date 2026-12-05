@@ -13,7 +13,7 @@ import { buildTargets, disposeTargets, type Targets } from "./targets";
 import { Layer, loadFonts, resolveFonts } from "./text";
 import { Timeline } from "./timeline";
 import { CROSSFADE_DUR, createCrossfade, createTransitions, type TransitionName } from "./transitions";
-import type { Beat, Scene, SceneContext, SceneFactory } from "./types";
+import type { Beat, PillSpec, Scene, SceneContext, SceneFactory } from "./types";
 
 export interface SceneEntry {
   readonly key: string;
@@ -330,17 +330,25 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     }
   }
 
-  let pillKey = "";
+  let pillKey = "",
+    pillOnAt = -1;
+  const isPillList = (s: Scene["pill"]): s is readonly (PillSpec | null)[] => Array.isArray(s);
   /**
-   * The "Open project" pill: on the scene's last beat, once its text is in.
+   * The "Open project" pill: once the beat's text is in, on the scene's last beat, or on
+   * each beat that names a project when the chapter has several (its target follows the beat).
    * It stays up (under the backdrop) while its panel is open, so focus can return to it.
    */
   function showPill(sc: Scene | null, inTransition: boolean): void {
     const st = deck.st[deck.cur];
-    const p = sc?.pill;
-    const on = !!p && !inTransition && !explore.held && !demoEngaged && st.beat === entries[deck.cur].beats.length - 1 && st.bt >= p.delay;
-    if (p) {
-      const box = { slug: p.slug, x: Math.round(stage.ox + p.x * stage.s), y: Math.round(stage.top + stage.oy + p.y * stage.s) };
+    const spec = sc?.pill;
+    const named = isPillList(spec);
+    const p: PillSpec | null = !spec ? null : isPillList(spec) ? (spec[st.beat] ?? null) : st.beat === entries[deck.cur].beats.length - 1 ? spec : null;
+    const on = !!p && !inTransition && !explore.held && !demoEngaged && st.bt >= p.delay;
+    const now = performance.now();
+    if (on) pillOnAt = now;
+    // a new target waits for the old pill to finish fading out (0.5 s), so its label never swaps mid-fade
+    if (p && (on || now - pillOnAt > 600)) {
+      const box = { slug: p.slug, named, x: Math.round(stage.ox + p.x * stage.s), y: Math.round(stage.top + stage.oy + p.y * stage.s) };
       const key = `${box.slug} ${box.x} ${box.y}`;
       if (key !== pillKey) {
         pillKey = key;

@@ -172,8 +172,14 @@ export const createVesper: SceneFactory = (ctx) => {
     bloom: 0.38,
     beats,
     notes: notes.vesper,
-    // the last beat is Friday's: under its closing line
-    pill: { slug: friday.slug, x: 144, y: 800, delay: 2.6 },
+    // beats 0-3 are Vesper's, the last is Friday's; each pill sits in the left column under that beat's text
+    pill: [
+      { slug: vesper.slug, x: 144, y: 600, delay: 2.3 },
+      { slug: vesper.slug, x: 144, y: 600, delay: 1.0 },
+      { slug: vesper.slug, x: 144, y: 700, delay: 2.2 },
+      { slug: vesper.slug, x: 144, y: 800, delay: 1.8 },
+      { slug: friday.slug, x: 144, y: 800, delay: 2.6 },
+    ],
     demo: {
       id: "vesper",
       // on the last beat (the orb is free once Friday's text is in), and in Explore mode
