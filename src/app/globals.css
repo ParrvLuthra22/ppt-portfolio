@@ -1,7 +1,8 @@
 :root {
   --bone: #efe9df;
   --dim: rgba(239, 233, 223, 0.62);
-  --faint: rgba(239, 233, 223, 0.38);
+  --faint: rgba(239, 233, 223, 0.38); /* borders, rules and canvas text; too faint for DOM text */
+  --muted: rgba(239, 233, 223, 0.55); /* quiet DOM text: 5.3:1 on --bg */
   --red: #ff4a2e;
   --bg: #050506;
 }
@@ -19,4 +20,44 @@ body {
   color: var(--bone);
   font: 14px/1.4 var(--font-sans), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+/* one focus ring for every control, everywhere: visible on the dark ground and over the film */
+:focus-visible {
+  outline: 2px solid var(--bone);
+  outline-offset: 3px;
+}
+
+/* reduced motion: no animated chrome anywhere (the engine and the demos handle their own motion) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* "Skip to the text version": the first thing Tab reaches over the film, hidden until it is focused */
+.skip {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 50;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--bone);
+  color: #0b0b0c;
+  font: 500 15px/1 var(--font-sans), system-ui, sans-serif;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip:focus-visible {
+  transform: none;
+  outline-color: var(--bone);
 }

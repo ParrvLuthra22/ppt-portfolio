@@ -3,7 +3,7 @@ import { profile } from "./profile";
 /* Deck chrome: everything outside the 3D frame. Copied from legacy, plus the Scroll/Play controls. */
 export const ui = {
   pageTitle: `${profile.name} — Work`,
-  canvasLabel: `Portfolio presentation by ${profile.name}. Scroll, click or press the right arrow to advance.`,
+  canvasLabel: `Portfolio presentation by ${profile.name}. Scroll, click or press the right arrow to advance; press 1 to 9 to jump to a chapter. A text version is linked at the start of the page.`,
   loading: profile.name,
   /** Play mode (legacy autoplay). */
   hint: "Click or → to skip ahead · Space to pause · the bar below jumps to any project",
@@ -70,6 +70,7 @@ export const ui = {
       webgl: "This browser can’t play the film (it needs WebGL 2), so this is the text version.",
     },
     watch: "Watch the film instead",
+    skip: "Skip to the text version",
     projectPage: (title: string) => `${title}: the full project`,
     stack: "Stack",
     numbers: "In numbers",

@@ -70,7 +70,8 @@ export function UpsoshDemo() {
       () => {
         moveFocus.current = true;
         setStep("done");
-        upsoshLive.set({ burstAt: performance.now() });
+        // the particle burst is decoration: skipped with reduced motion
+        if (!reduced) upsoshLive.set({ burstAt: performance.now() });
       },
       reduced ? 0 : PROCESS_MS,
     );

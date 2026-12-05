@@ -105,7 +105,6 @@
   height: 4px;
 }
 .bar button:focus-visible {
-  outline: none;
 }
 .bar b {
   position: absolute;
@@ -167,7 +166,7 @@
   min-height: 44px;
   border: 0;
   background: none;
-  color: var(--faint);
+  color: var(--muted);
   font: 500 12px var(--font-sans), system-ui, sans-serif;
   letter-spacing: 0.01em;
   cursor: pointer;
@@ -181,7 +180,6 @@
   color: var(--dim);
 }
 .mode:focus-visible {
-  outline: none;
 }
 .mode:focus-visible .on {
   text-decoration: underline;
@@ -230,7 +228,6 @@
 .link:hover,
 .link:focus-visible {
   border-bottom-color: rgba(239, 233, 223, 0.6);
-  outline: none;
 }
 
 .replay {
@@ -250,7 +247,6 @@
 .replay:hover,
 .replay:focus-visible {
   border-color: var(--bone);
-  outline: none;
 }
 
 
@@ -280,7 +276,6 @@
 .explore button:hover,
 .explore button:focus-visible {
   border-color: var(--bone);
-  outline: none;
 }
 .explore p {
   margin: 0;
@@ -343,7 +338,7 @@
 .cardClose {
   background: none;
   border: 0;
-  color: var(--faint);
+  color: var(--muted);
   font-size: 20px;
   line-height: 1;
   min-width: 44px;
@@ -355,7 +350,6 @@
 .cardClose:hover,
 .cardClose:focus-visible {
   color: var(--bone);
-  outline: none;
 }
 .cardAction {
   margin-top: 12px;
@@ -371,7 +365,6 @@
 .cardAction:hover,
 .cardAction:focus-visible {
   border-color: var(--bone);
-  outline: none;
 }
 .sr {
   position: absolute;
@@ -433,7 +426,7 @@
   padding: 0 5px;
   border: 1px solid rgba(239, 233, 223, 0.22);
   border-radius: 5px;
-  color: var(--faint);
+  color: var(--muted);
   font: 500 10px/1 var(--font-mono), ui-monospace, monospace;
 }
 @media (pointer: coarse) {

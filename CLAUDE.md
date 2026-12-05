@@ -19,7 +19,7 @@ Next.js (App Router, TypeScript strict, CSS Modules, pnpm) replacement for the s
 - Dark luxury. Near-black (`#050506`), bone white (`--bone #efe9df`), one vermilion (`--red #ff4a2e`) reserved for live signals.
 - Instrument Serif (`--font-serif`) for display, Inter Tight (`--font-sans`) for body, JetBrains Mono (`--font-mono`) only for HUD labels.
 - Text never sits on top of the 3D subject: it goes left or in a right-hand column, with a scrim.
-- Tokens: `--bone`, `--dim` (rgba(239,233,223,.62)), `--faint` (rgba(239,233,223,.38)), `--red`, `--bg`. No Tailwind.
+- Tokens: `--bone`, `--dim` (rgba(239,233,223,.62)), `--muted` (rgba(239,233,223,.55), the faintest DOM text: 4.5:1 or better), `--faint` (rgba(239,233,223,.38), borders and canvas text only), `--red`, `--bg`. No Tailwind.
 
 ## Quality
 - TypeScript strict; no `any` in new code.

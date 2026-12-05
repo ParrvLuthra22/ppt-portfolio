@@ -348,8 +348,9 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     panelTextA = clamp(panelTextA + (panelOpen ? -dt : dt) / 0.3);
     const textA = Math.min(explore.textA, panelTextA);
     if (explore.held || panelOpen || demoEngaged) {
-      // Explore, project panels and demos in use hold the film where it is; ambient motion keeps running
-      if (!frozen) drift += dt;
+      // Explore, project panels and demos in use hold the film where it is; ambient motion keeps
+      // running, unless the reader asked for less motion
+      if (!frozen && !driver.reducedMotion) drift += dt;
     } else if (live && mode === "scroll") {
       deck.setTime(tl, driver.T);
       if (!frozen) drift += dt;
@@ -514,6 +515,11 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     }, 150);
   };
   const onMove = (e: PointerEvent) => {
+    // the camera's mouse parallax is decoration: none with reduced motion
+    if (driver.reducedMotion) {
+      mouse.tx = mouse.ty = 0;
+      return;
+    }
     mouse.tx = (e.clientX / stage.cssW) * 2 - 1;
     mouse.ty = -(((e.clientY - stage.top) / stage.cssH) * 2 - 1);
   };

@@ -7,7 +7,7 @@ import styles from "./Deck.module.css";
 import { useDeck } from "./useDeck";
 
 /** Switch to the text version in place: the film's engine unmounts and the static page shows. */
-function readInstead(e: MouseEvent<HTMLAnchorElement>) {
+export function readInstead(e: MouseEvent<HTMLAnchorElement>) {
   e.preventDefault();
   e.stopPropagation();
   history.replaceState(history.state, "", "/?lite=1");
@@ -37,6 +37,16 @@ export function Portrait() {
         {ui.portrait.readInstead} <span aria-hidden>→</span>
       </a>
     </div>
+  );
+}
+
+/** The first stop for Tab over the film: straight to the text version. */
+export function SkipLink() {
+  return (
+    // eslint-disable-next-line @next/next/no-html-link-for-pages
+    <a className="skip" href="/?lite=1" onClick={readInstead}>
+      {ui.lite.skip}
+    </a>
   );
 }
 
