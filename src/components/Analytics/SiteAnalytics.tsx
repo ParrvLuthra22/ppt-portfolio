@@ -21,5 +21,6 @@ export function SiteAnalytics() {
     return () => document.removeEventListener("click", onClick, true);
   }, []);
   // the script is served by Vercel itself (/_vercel/insights): elsewhere it would 404
+  // On the Hobby plan only page views reach the dashboard; the custom track() events are sent but not shown.
   return process.env.NEXT_PUBLIC_VERCEL_ENV ? <Analytics /> : null;
 }

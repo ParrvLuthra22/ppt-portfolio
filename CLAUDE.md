@@ -14,6 +14,7 @@ Next.js (App Router, TypeScript strict, CSS Modules, pnpm) replacement for the s
 ## Parity
 - When porting from `legacy/index.html`, keep shader code, camera paths, timings (beat `dur`/`hold`, transition durations, easing) and copy identical unless a prompt says otherwise.
 - three.js is pinned to `0.170.0`, the version legacy uses. Do not upgrade it as a side effect.
+- Known, accepted trade-off: the film's first load is about 310 KB of gzipped JS (three.js 0.170's renderer plus the engine, about 120 KB, and Next/React), over the 250 KB target. Do not swap or upgrade three.js to fix it. The text version (`/?lite=1`, about 170 KB) meets the target, and the film's loading screen paints first (FCP 0.9 s, mobile Lighthouse).
 
 ## Design
 - Dark luxury. Near-black (`#050506`), bone white (`--bone #efe9df`), one vermilion (`--red #ff4a2e`) reserved for live signals.
