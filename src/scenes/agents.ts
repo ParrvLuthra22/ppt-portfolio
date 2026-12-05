@@ -4,6 +4,7 @@ import { aimOffset, dust, points, proxy } from "@/engine/helpers";
 import { clamp, fract, io3, lerp, lin, out3 } from "@/engine/math";
 import { BONE, DIM, FAINT, FONT, eyebrow, font, para, scrim, words } from "@/engine/text";
 import type { ExploreTarget, HotspotView, SceneFactory } from "@/engine/types";
+import { BEATS } from "./beats";
 
 /* SCENE: agents that work together: MMAS, then Anvil. Unchanged from legacy. */
 export const createAgents: SceneFactory = (ctx) => {
@@ -108,11 +109,7 @@ export const createAgents: SceneFactory = (ctx) => {
         for (const n of nodes) n.u.uCam.value.copy(cam.position);
       },
     },
-    beats: [
-      { dur: 2.4, hold: 2.2 },
-      { dur: 2.4, hold: 4.6 },
-      { dur: 2.8, hold: 5.2 },
-    ],
+    beats: BEATS.agents,
     notes: notes.agents,
     update(S) {
       cam.aspect = stage.cssW / stage.cssH;

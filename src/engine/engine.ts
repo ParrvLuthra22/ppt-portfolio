@@ -13,10 +13,14 @@ import { buildTargets, disposeTargets, type Targets } from "./targets";
 import { Layer, loadFonts, resolveFonts } from "./text";
 import { Timeline } from "./timeline";
 import { CROSSFADE_DUR, createCrossfade, createTransitions, type TransitionName } from "./transitions";
-import type { Scene, SceneContext, SceneFactory } from "./types";
+import type { Beat, Scene, SceneContext, SceneFactory } from "./types";
 
 export interface SceneEntry {
-  create: SceneFactory;
+  readonly key: string;
+  /** Loads the scene's module (a separate chunk, except the Intro's) and returns its factory. */
+  load(): Promise<SceneFactory>;
+  /** Known before the scene loads: the timeline is built from every chapter's beats. */
+  readonly beats: readonly Beat[];
   /** Transition used to enter this scene; null for the first. */
   enter: TransitionName | null;
   /** Label for the chapter bar and notes footer. */
@@ -42,6 +46,8 @@ export interface DeckDebug {
   readonly T: number;
   /** Scroll mode: jump the page scroll to film time T. */
   seek(T: number): void;
+  /** Indices of the scenes built now (the rest are unloaded or not loaded yet). */
+  readonly built: readonly number[];
   /** Total film length and every beat's rest point. */
   readonly timeline: { total: number; rests: readonly number[]; firstRest: readonly number[] };
 }
@@ -110,9 +116,50 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
   };
   // fonts resolve before scenes are built, so a scene can preload faces in its factory
   resolveFonts();
-  const scenes: Scene[] = entries.map((e) => e.create(makeContext()));
 
-  const keys = scenes.map((s) => s.key);
+  /*
+   * Scenes are built on demand: the current one, and the next one ahead of
+   * time. One more than two chapters from the current one is disposed, and
+   * rebuilt if the film comes back to it. Until a scene is ready its frames
+   * are black.
+   */
+  let disposed = false;
+  const N = entries.length;
+  const scenes: (Scene | null)[] = entries.map(() => null);
+  const loading: (Promise<void> | null)[] = entries.map(() => null);
+  /** A failed chunk load (offline) is retried after a pause, not every frame. */
+  const retryAt: number[] = entries.map(() => 0);
+  const ensure = (i: number): Promise<void> => {
+    if (i < 0 || i >= N || scenes[i] || disposed) return Promise.resolve();
+    if (loading[i]) return loading[i];
+    if (performance.now() < retryAt[i]) return Promise.resolve();
+    const p = entries[i]
+      .load()
+      .then((create) => {
+        if (!disposed && !scenes[i]) scenes[i] = create(makeContext());
+      })
+      .catch((err: unknown) => {
+        retryAt[i] = performance.now() + 3000;
+        console.warn(`scene ${entries[i].key} failed to load`, err);
+      })
+      .finally(() => {
+        loading[i] = null;
+      });
+    loading[i] = p;
+    return p;
+  };
+  /** Free every scene more than two chapters away from the current one (and not in a transition). */
+  const prune = () => {
+    const tr = deck.trans;
+    for (let i = 0; i < N; i++) {
+      const sc = scenes[i];
+      if (!sc || Math.abs(i - deck.cur) <= 2 || (tr && (i === tr.from || i === tr.to))) continue;
+      sc.dispose();
+      scenes[i] = null;
+    }
+  };
+
+  const keys = entries.map((e) => e.key);
   let hashReady = false;
   /** Keeps #chapter in the URL without adding history entries; the intro has none. */
   const syncHash = () => {
@@ -125,10 +172,10 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     deckStore.set({ cur: deck.cur, beat: deck.st[deck.cur].beat });
     syncHash();
   };
-  const cfg = { beats: scenes.map((s) => s.beats), enterWith: entries.map((e) => e.enter) };
+  const cfg = { beats: entries.map((e) => e.beats), enterWith: entries.map((e) => e.enter) };
   const deck = new Deck(cfg, refreshUI);
   const tl = new Timeline(cfg.beats, cfg.enterWith);
-  deckStore.set({ chapters: entries.map((e, i) => ({ label: e.label, beats: scenes[i].beats.length })) });
+  deckStore.set({ chapters: entries.map((e) => ({ label: e.label, beats: e.beats.length })) });
 
   /* ---------- Scroll / Play ---------- */
   let mode: DeckMode = "scroll";
@@ -182,7 +229,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
       explore.leave();
       return;
     }
-    const spec = scenes[deck.cur].explore;
+    const spec = scenes[deck.cur]?.explore;
     if (!spec || deck.trans) return;
     driver.lock();
     explore.card = exploreCard.current;
@@ -288,10 +335,10 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
    * The "Open project" pill: on the scene's last beat, once its text is in.
    * It stays up (under the backdrop) while its panel is open, so focus can return to it.
    */
-  function showPill(sc: Scene, inTransition: boolean): void {
+  function showPill(sc: Scene | null, inTransition: boolean): void {
     const st = deck.st[deck.cur];
-    const p = sc.pill;
-    const on = !!p && !inTransition && !explore.held && !demoEngaged && st.beat === sc.beats.length - 1 && st.bt >= p.delay;
+    const p = sc?.pill;
+    const on = !!p && !inTransition && !explore.held && !demoEngaged && st.beat === entries[deck.cur].beats.length - 1 && st.bt >= p.delay;
     if (p) {
       const box = { slug: p.slug, x: Math.round(stage.ox + p.x * stage.s), y: Math.round(stage.top + stage.oy + p.y * stage.s) };
       const key = `${box.slug} ${box.x} ${box.y}`;
@@ -304,9 +351,9 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
   }
 
   /** The scene's mini-demo: offered on its beat or in Explore mode; its dock follows the scene. */
-  function showDemo(sc: Scene, inTransition: boolean): void {
+  function showDemo(sc: Scene | null, inTransition: boolean): void {
     const st = deck.st[deck.cur],
-      dm = sc.demo;
+      dm = sc?.demo;
     const shown = dm && !inTransition && !panelOpen && dm.shown(st.beat, st.bt, explore.held) ? dm.id : null;
     deckStore.set({ demo: shown });
     if (!shown) {
@@ -363,11 +410,22 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     }
     const tr = deck.trans;
     const slots = tr ? [tr.from, tr.to] : [deck.cur];
+    // build what is on screen, and the next chapter ahead of time; free what is far away
+    slots.forEach((i) => void ensure(i));
+    void ensure(deck.cur + 1);
+    prune();
     const { post, copy } = passes;
     slots.forEach((i, slot) => {
       if (!targets) return;
       const sc = scenes[i],
         S = deck.state(i, dt, mouse, drift);
+      if (!sc) {
+        // not loaded yet: a black frame
+        R.setRenderTarget(targets.ldr[slot]);
+        R.setClearColor(0x000000, 1);
+        R.clear();
+        return;
+      }
       const exploring = !tr && i === deck.cur && explore.held;
       if (exploring) explore.beforeUpdate();
       sc.update(S);
@@ -410,15 +468,15 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
       copy.render(null);
     }
     // chrome
-    for (let i = 0; i < scenes.length; i++) {
+    for (let i = 0; i < N; i++) {
       const el = barFills[i];
       if (el) el.style.transform = `scaleX(${deck.progress(i)})`;
     }
     const cur = scenes[deck.cur];
-    showLinks((!tr && !explore.held && cur.link && cur.link()) || []);
+    showLinks((!tr && !explore.held && cur?.link?.()) || []);
     showPill(cur, !!tr);
     showDemo(cur, !!tr);
-    deckStore.set({ ended: deck.ended, inTransition: !!tr, exploreAvailable: !tr && !!cur.explore });
+    deckStore.set({ ended: deck.ended, inTransition: !!tr, exploreAvailable: !tr && !!cur?.explore });
   }
 
   /* ---------- input ---------- */
@@ -436,7 +494,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     interact();
     if (deckStore.get().demo) {
       // a mini-demo can claim clicks on the canvas (a Vantage span)
-      if (scenes[deck.cur].demo?.click?.(e.clientX, e.clientY - stage.top)) {
+      if (scenes[deck.cur]?.demo?.click?.(e.clientX, e.clientY - stage.top)) {
         focusDemo();
         return;
       }
@@ -494,7 +552,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     } else if (e.key === "r" || e.key === "R" || e.key === "Home") {
       restart();
       e.preventDefault();
-    } else if (/^[1-9]$/.test(e.key) && +e.key <= scenes.length) {
+    } else if (/^[1-9]$/.test(e.key) && +e.key <= N) {
       interact();
       goChapter(+e.key - 1);
     }
@@ -551,7 +609,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     get state() {
       return { cur: deck.cur, trans: !!deck.trans, ...deck.st[deck.cur] };
     },
-    scenes: scenes.map((s) => ({ key: s.key, beats: s.beats })),
+    scenes: entries.map((e) => ({ key: e.key, beats: e.beats })),
     get stats() {
       return { renderersCreated: rendererStats.created, renderersAlive: rendererStats.alive };
     },
@@ -565,7 +623,10 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
       return deck.time(tl);
     },
     seek: (T) => driver.jump(T),
-    timeline: { total: tl.total, rests: tl.rests, firstRest: scenes.map((_, i) => tl.firstRest(i)) },
+    get built() {
+      return scenes.flatMap((s, i) => (s ? [i] : []));
+    },
+    timeline: { total: tl.total, rests: tl.rests, firstRest: entries.map((_, i) => tl.firstRest(i)) },
   };
   if (debugEnabled()) window.__deck = debug;
 
@@ -597,13 +658,12 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
   }
 
   /* ---------- start once fonts are in ---------- */
-  let disposed = false;
   let stopLoop: (() => void) | null = null;
   let fadeTimer = 0;
-  loadFonts().then(() => {
+  // opening /#vantage starts at Vantage: that scene (not the Intro) is the one to wait for
+  const start = keys.indexOf(decodeURIComponent(location.hash.slice(1)));
+  Promise.all([loadFonts(), ensure(Math.max(start, 0))]).then(() => {
     if (disposed) return;
-    // opening /#vantage starts at Vantage
-    const start = keys.indexOf(decodeURIComponent(location.hash.slice(1)) as (typeof keys)[number]);
     const T0 = start > 0 ? tl.firstRest(start) : 0;
     driver.jump(T0);
     deck.setTime(tl, T0);
@@ -638,7 +698,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
       driver.dispose();
       if (window.__deck === debug) delete window.__deck;
       deckControls.current = null;
-      scenes.forEach((s) => s.dispose());
+      scenes.forEach((s) => s?.dispose());
       layers.forEach((l) => l.dispose());
       disposeTargets(targets);
       targets = null;

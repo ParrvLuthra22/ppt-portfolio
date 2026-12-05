@@ -98,6 +98,16 @@ async function openDeck(browser: Browser, url: string, errors: string[], label: 
 }
 
 async function capture(page: Page, scene: number, beat: number, bt: number): Promise<Buffer> {
+  // the new deck loads scenes on demand: wait until this one is built (legacy has no `built`)
+  await page.evaluate(async (i) => {
+    const d = window.__deck;
+    if (!d?.built) return;
+    d.go(i, 0, 0);
+    for (let k = 0; k < 200 && !d.built.includes(i); k++) {
+      d.step(1 / 60);
+      await new Promise((r) => setTimeout(r, 25));
+    }
+  }, scene);
   await page.evaluate(
     ([i, b, t]) => {
       const d = window.__deck;
@@ -166,7 +176,7 @@ async function main(): Promise<void> {
     await waitFor(`http://localhost:${NEW_PORT}/`);
     browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
     const L = await openDeck(browser, `http://localhost:${LEGACY_PORT}/index.html`, errors, "legacy");
-    const N = await openDeck(browser, `http://localhost:${NEW_PORT}/?debug=1`, errors, "new");
+    const N = await openDeck(browser, `http://localhost:${NEW_PORT}/?debug=1&film=1`, errors, "new");
     const scenes = await N.evaluate(() => (window.__deck?.scenes ?? []).map((s) => ({ key: s.key, beats: s.beats.map((b) => ({ dur: b.dur, hold: b.hold })) })));
     const composer = await (await browser.newContext({ deviceScaleFactor: 1 })).newPage();
     const rows: Row[] = [];

@@ -16,6 +16,7 @@ import { drishti, notes, scenes, ui } from "@/content";
 import { clamp, fract, io3, lerp, lin, mulberry, out3 } from "@/engine/math";
 import { DIM, FAINT, FONT, RED, demoTag, font, para, scrim, stack, words } from "@/engine/text";
 import type { ExploreTarget, SceneFactory } from "@/engine/types";
+import { BEATS } from "./beats";
 
 /* SCENE 2: Drishti, a wall of CCTV feeds that understands what it sees. Unchanged from legacy. */
 
@@ -213,12 +214,7 @@ export const createDrishti: SceneFactory = (ctx) => {
     key: "drishti",
     exp: 1.0,
     bloom: 0.5,
-    beats: [
-      { dur: 2.6, hold: 2.4 },
-      { dur: 2.6, hold: 2.8 },
-      { dur: 2.4, hold: 3.6 },
-      { dur: 1.8, hold: 5 },
-    ],
+    beats: BEATS.drishti,
     notes: notes.drishti,
     // under the stats stack (4 rows from y 400)
     pill: { slug: drishti.slug, x: 1332, y: 805, delay: 1.8 },

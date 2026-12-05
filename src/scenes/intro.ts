@@ -3,6 +3,7 @@ import { notes, profile, scenes } from "@/content";
 import { io3, lin } from "@/engine/math";
 import { DIM, FAINT, FONT, scrim, words } from "@/engine/text";
 import type { SceneFactory } from "@/engine/types";
+import { BEATS } from "./beats";
 
 /* SCENE 1: the name, over a night sea. Shader, camera and timings unchanged from legacy. */
 export const createIntro: SceneFactory = (ctx) => {
@@ -40,10 +41,7 @@ export const createIntro: SceneFactory = (ctx) => {
     key: "intro",
     exp: 1.05,
     bloom: 0.32,
-    beats: [
-      { dur: 3.4, hold: 2.6 },
-      { dur: 2.2, hold: 3.4 },
-    ],
+    beats: BEATS.intro,
     notes: notes.intro,
     update(S) {
       cam.aspect = stage.cssW / stage.cssH;

@@ -18,6 +18,7 @@ import { notes, profile, scenes } from "@/content";
 import { clamp, io3, lin, mulberry, out3 } from "@/engine/math";
 import { DIM, FAINT, FONT, font, para, scrim, words } from "@/engine/text";
 import type { ExploreTarget, SceneFactory, StageLink } from "@/engine/types";
+import { BEATS } from "./beats";
 
 /* SCENE: 52 pillars, the body of work and how to reach me. Unchanged from legacy except where noted. */
 export const createClose: SceneFactory = (ctx) => {
@@ -119,11 +120,7 @@ export const createClose: SceneFactory = (ctx) => {
     key: "contact",
     exp: 1.15,
     bloom: 0.55,
-    beats: [
-      { dur: 3.4, hold: 2.2 },
-      { dur: 2.4, hold: 3.2 },
-      { dur: 2.8, hold: Infinity },
-    ],
+    beats: BEATS.contact,
     notes: notes.contact,
     explore: {
       cam,

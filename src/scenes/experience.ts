@@ -4,6 +4,7 @@ import { VW } from "@/engine/helpers";
 import { clamp, lin, mulberry, out3 } from "@/engine/math";
 import { BONE, DIM, FAINT, FONT, eyebrow, para, scrim, words } from "@/engine/text";
 import type { SceneFactory } from "@/engine/types";
+import { BEATS } from "./beats";
 
 /* SCENE: experience, a corridor of light with one door per job. Unchanged from legacy. */
 export const createExperience: SceneFactory = (ctx) => {
@@ -79,11 +80,7 @@ export const createExperience: SceneFactory = (ctx) => {
   const travelAt = (at: number, beat: number, bt: number) =>
     1.1 * at + 9 * (beat * burstArea(RAMP) + burstArea(clamp(bt, 0, RAMP)));
   const look = new Vector3();
-  const beats = [
-    { dur: 2.2, hold: 4.4 },
-    { dur: 2.2, hold: 4.2 },
-    { dur: 2.2, hold: 5.0 },
-  ] as const;
+  const beats = BEATS.experience;
   return {
     key: "experience",
     exp: 1.05,

@@ -7,6 +7,7 @@ import { clamp, io3, lin, mulberry, out3 } from "@/engine/math";
 import { N3 } from "@/engine/passes";
 import { BONE, DIM, FAINT, FONT, RED, demoTag, eyebrow, font, para, rrect, scrim, stack, words } from "@/engine/text";
 import type { SceneFactory } from "@/engine/types";
+import { BEATS } from "./beats";
 
 /* SCENE: Vesper (and Friday before it), a voice you can talk to. Unchanged from legacy. */
 export const createVesper: SceneFactory = (ctx) => {
@@ -112,13 +113,7 @@ export const createVesper: SceneFactory = (ctx) => {
       }),
     ),
   ];
-  const beats = [
-    { dur: 2.4, hold: 2.4 },
-    { dur: 5.8, hold: 1.6 },
-    { dur: 2.0, hold: 3.6 },
-    { dur: 2.2, hold: 4.0 },
-    { dur: 2.0, hold: 4.4 },
-  ] as const;
+  const beats = BEATS.vesper;
   const kAt = (beat: number, bt: number, b: number, a: number, c: number, e: (x: number) => number) =>
     beat > b ? 1 : beat < b ? 0 : e(clamp((bt - a) / (c - a)));
   /** What the orb is driven towards at one moment: [speaking amp, listening, Guardian warning]. */

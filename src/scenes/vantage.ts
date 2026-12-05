@@ -21,6 +21,7 @@ import { aimOffset, dust, mirrorOf, VW } from "@/engine/helpers";
 import { clamp, io3, lin, out3 } from "@/engine/math";
 import { BONE, DIM, FAINT, FONT, demoTag, eyebrow, font, para, rrect, scrim, stack, words } from "@/engine/text";
 import type { ExploreTarget, SceneFactory } from "@/engine/types";
+import { BEATS } from "./beats";
 
 /* SCENE: Vantage, an agent run laid out as a landscape of spans. Unchanged from legacy except where noted. */
 export const createVantage: SceneFactory = (ctx) => {
@@ -155,12 +156,7 @@ export const createVantage: SceneFactory = (ctx) => {
     L = shots.map((s) => new Vector3(...s[1]));
   let head = 0;
   const toW = (t: number, y: number, i: number) => new Vector3(X0 + t * SX, y, zOf(i) + 0.17);
-  const beats = [
-    { dur: 2.6, hold: 2.6 },
-    { dur: 3.4, hold: 2.6 },
-    { dur: 2.2, hold: 3.4 },
-    { dur: 2.0, hold: 4.6 },
-  ] as const;
+  const beats = BEATS.vantage;
   /* ---- Explore mode: one hotspot per span that has started playing ---- */
   const spots: Readonly<Record<string, { body: string }>> = vantage.hotspots;
   const targets: ExploreTarget[] = tr.spans.map((_, i) => ({

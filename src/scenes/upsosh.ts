@@ -6,6 +6,7 @@ import { aimOffset, dust, points, proxy, VW } from "@/engine/helpers";
 import { clamp, io3, lerp, lin, mulberry, out3 } from "@/engine/math";
 import { BONE, DIM, FAINT, FONT, RED, demoTag, eyebrow, font, para, rrect, scrim, words } from "@/engine/text";
 import type { ExploreTarget, SceneFactory } from "@/engine/types";
+import { BEATS } from "./beats";
 
 /* SCENE: upSosh, a city at night and the small events in it. Unchanged from legacy. */
 export const createUpsosh: SceneFactory = (ctx) => {
@@ -111,11 +112,7 @@ export const createUpsosh: SceneFactory = (ctx) => {
     key: "upsosh",
     exp: 1.1,
     bloom: 0.6,
-    beats: [
-      { dur: 2.6, hold: 2.4 },
-      { dur: 2.8, hold: 3.6 },
-      { dur: 3.2, hold: 4.6 },
-    ],
+    beats: BEATS.upsosh,
     notes: notes.upsosh,
     // under the stack line
     pill: { slug: upsosh.slug, x: 144, y: 826, delay: 2.8 },

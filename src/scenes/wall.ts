@@ -5,6 +5,7 @@ import { dust, mirrorOf, VW } from "@/engine/helpers";
 import { clamp, io3, lerp, lin, out3 } from "@/engine/math";
 import { BONE, DIM, FONT, font, rrect, words, wrap } from "@/engine/text";
 import type { ExploreTarget, SceneFactory, StageLink } from "@/engine/types";
+import { BEATS } from "./beats";
 
 /* SCENE: the wall, more of the work, one card each. Unchanged from legacy except card timing (see below). */
 export const createWall: SceneFactory = (ctx) => {
@@ -134,13 +135,7 @@ export const createWall: SceneFactory = (ctx) => {
     key: "wall",
     exp: 1.05,
     bloom: 0.4,
-    beats: [
-      { dur: 2.6, hold: 2.6 },
-      { dur: 1.8, hold: 3.0 },
-      { dur: 1.8, hold: 3.0 },
-      { dur: 1.8, hold: 3.0 },
-      { dur: 1.8, hold: 4.4 },
-    ],
+    beats: BEATS.wall,
     notes: notes.wall,
     explore: {
       cam,
