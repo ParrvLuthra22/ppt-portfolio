@@ -13,6 +13,7 @@ export async function workMetadata(params: Promise<{ slug: string }>): Promise<M
   return {
     title,
     description: p.oneLiner,
+    alternates: { canonical: `/work/${p.slug}` },
     openGraph: { title, description: p.oneLiner, type: "article" },
     twitter: { card: "summary_large_image", title, description: p.oneLiner },
   };

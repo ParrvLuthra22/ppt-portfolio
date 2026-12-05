@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Instrument_Serif, Inter_Tight, JetBrains_Mono } from "next/font/google";
 import { MODE_SCRIPT } from "@/components/Static/mode";
-import { profile, ui } from "@/content";
+import { personSchema, seo } from "@/content";
+import { SITE_URL } from "./site";
 import "./globals.css";
 
 const serif = Instrument_Serif({
@@ -32,16 +33,15 @@ const mono = JetBrains_Mono({
   adjustFontFallback: false,
 });
 
-/** Absolute base for share-card URLs: the production domain on Vercel, localhost otherwise. */
-const site = process.env.VERCEL_PROJECT_PRODUCTION_URL
-  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-  : "http://localhost:3000";
-
 export const metadata: Metadata = {
-  metadataBase: new URL(site),
-  title: ui.pageTitle,
-  description: profile.headline,
+  metadataBase: new URL(SITE_URL),
+  title: seo.title,
+  description: seo.description,
+  alternates: { canonical: "/" },
+  openGraph: { title: seo.title, description: seo.description, type: "profile", url: "/" },
+  twitter: { card: "summary", title: seo.title, description: seo.description },
 };
+
 
 export default function RootLayout({ children, panel }: LayoutProps<"/">) {
   return (
@@ -54,6 +54,11 @@ export default function RootLayout({ children, panel }: LayoutProps<"/">) {
       <head>
         {/* film or text, decided before the first paint (src/components/Static/mode.ts) */}
         <script dangerouslySetInnerHTML={{ __html: MODE_SCRIPT }} />
+        <script
+          type="application/ld+json"
+          // JSON.stringify output with "<" escaped, so the content cannot close the script tag
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(personSchema(SITE_URL)).replace(/</g, "\\u003c") }}
+        />
       </head>
       <body>
         {children}

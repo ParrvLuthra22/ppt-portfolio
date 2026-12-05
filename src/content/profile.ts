@@ -14,12 +14,16 @@ export const contact = {
 
 export const profile = {
   name: "Parrv Luthra",
+  /** Short professional title, for the page title and structured data. */
+  title: "Applied AI engineer",
   headline: "Applied AI engineer. I build systems that see, reason and act.",
   year: "Third-year",
   education: "B.Tech in AI, Newton School of Technology",
+  school: "Newton School of Technology",
   // TODO(parrv): expected graduation year, if you want it shown.
   currentRole: "Co-founder and CTO, upSosh",
   location: "Delhi NCR",
+  country: "IN",
   stats: {
     projects: 52,
     projectsInWords: "Fifty-two",

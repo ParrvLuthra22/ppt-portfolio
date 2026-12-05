@@ -2,7 +2,6 @@ import { profile } from "./profile";
 
 /* Deck chrome: everything outside the 3D frame. Copied from legacy, plus the Scroll/Play controls. */
 export const ui = {
-  pageTitle: `${profile.name} — Work`,
   canvasLabel: `Portfolio presentation by ${profile.name}. Scroll, click or press the right arrow to advance; press 1 to 9 to jump to a chapter. A text version is linked at the start of the page.`,
   loading: profile.name,
   /** Play mode (legacy autoplay). */
