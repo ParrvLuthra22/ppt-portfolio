@@ -9,7 +9,7 @@
     "lint": "eslint",
     "prepare": "git config core.hooksPath .githooks",
     "qa:parity": "next build && tsx scripts/parity.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test:e2e": "playwright test"
   },
   "dependencies": {
