@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Instrument_Serif, Inter_Tight, JetBrains_Mono } from "next/font/google";
+import { MODE_SCRIPT } from "@/components/Static/mode";
 import { profile, ui } from "@/content";
 import "./globals.css";
 
@@ -47,7 +48,13 @@ export default function RootLayout({ children, panel }: LayoutProps<"/">) {
     <html
       lang="en"
       className={`${serif.variable} ${sans.variable} ${mono.variable}`}
+      // the head script below sets data-mode before React hydrates
+      suppressHydrationWarning
     >
+      <head>
+        {/* film or text, decided before the first paint (src/components/Static/mode.ts) */}
+        <script dangerouslySetInnerHTML={{ __html: MODE_SCRIPT }} />
+      </head>
       <body>
         {children}
         {/* /work/<slug> opened from inside the film renders here, over the canvas */}

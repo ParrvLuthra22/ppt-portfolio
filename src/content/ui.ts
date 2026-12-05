@@ -52,9 +52,21 @@ export const ui = {
   },
   /** Tag drawn next to illustrative values (CLAUDE.md: Facts). Not in legacy. */
   demoLabel: "DEMO",
-  webglError: {
-    title: "This needs WebGL 2.",
-    body: "Open it in a recent Chrome, Safari or Firefox on a laptop.",
+  /** The static, text-only version of the site: what search engines read, and what plays when the film can't. Not in legacy. */
+  lite: {
+    label: "The portfolio as text",
+    contents: "Contents",
+    /** Why the reader is seeing the text version, by the reason the page chose it. */
+    why: {
+      asked: "You’re reading the text version of this portfolio.",
+      "save-data": "Data Saver is on, so this is the text version of the portfolio.",
+      slow: "The film was running slowly on this device, so this is the text version.",
+      webgl: "This browser can’t play the film (it needs WebGL 2), so this is the text version.",
+    },
+    watch: "Watch the film instead",
+    projectPage: (title: string) => `${title}: the full project`,
+    stack: "Stack",
+    numbers: "In numbers",
   },
   barTooltip: (index: number, label: string) => `${index + 1}  ${label}`,
   barAriaLabel: (label: string) => `Go to ${label}`,

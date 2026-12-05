@@ -1,6 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { siteMode } from "@/components/Static/mode";
 import { ui } from "@/content";
 import styles from "./Deck.module.css";
 import { useDeck } from "./useDeck";
@@ -26,11 +27,24 @@ function Loader() {
   );
 }
 
+/**
+ * The film, when the page is in film mode (see Static/mode.ts). It gives way
+ * to the text version if WebGL 2 fails after all or the Intro runs too slowly;
+ * in text mode the engine and three.js are never even downloaded.
+ */
 export default function Deck() {
+  const mode = useSyncExternalStore(siteMode.subscribe, siteMode.get, siteMode.getServer);
+  const status = useDeck((s) => s.status);
+  useEffect(() => {
+    if (status !== "failed" && status !== "lite") return;
+    siteMode.toLite(status === "failed" ? "webgl" : "slow");
+    scrollTo(0, 0);
+  }, [status]);
   return (
     <div className={styles.root}>
-      <DeckCanvas />
-      <Loader />
+      {mode === "film" && <DeckCanvas />}
+      {/* server-rendered, so it covers the page from the first paint; CSS hides it unless the film is on */}
+      {mode !== "lite" && <Loader />}
     </div>
   );
 }

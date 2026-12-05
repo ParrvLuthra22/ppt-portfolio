@@ -563,6 +563,33 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
   };
   if (debugEnabled()) window.__deck = debug;
 
+  /*
+   * Speed check: if the Intro runs below 20 fps for 2 s (after a second to
+   * settle), the device can't carry the film and the site falls back to its
+   * text version. Counted in half-second windows; stalls (a hidden tab, a GC
+   * pause over half a second) reset it. ?film=1 turns the check off.
+   */
+  const speed = { on: new URLSearchParams(location.search).get("film") !== "1", readyAt: 0, time: 0, frames: 0, slow: 0 };
+  function checkSpeed(raw: number): void {
+    if (!speed.on) return;
+    const now = performance.now();
+    if (deckStore.get().status !== "ready" || deck.cur !== 0 || explore.held || raw > 0.5) {
+      speed.readyAt = speed.time = speed.frames = speed.slow = 0;
+      return;
+    }
+    if (!speed.readyAt) speed.readyAt = now;
+    if (now - speed.readyAt < 1000) return;
+    speed.time += raw;
+    speed.frames++;
+    if (speed.time < 0.5) return;
+    speed.slow = speed.frames / speed.time < 20 ? speed.slow + speed.time : 0;
+    speed.time = speed.frames = 0;
+    if (speed.slow >= 2) {
+      speed.on = false;
+      deckStore.set({ status: "lite" });
+    }
+  }
+
   /* ---------- start once fonts are in ---------- */
   let disposed = false;
   let stopLoop: (() => void) | null = null;
@@ -579,6 +606,7 @@ export function createEngine(canvas: HTMLCanvasElement, spacer: HTMLElement, ent
     stopLoop = startLoop((rawDt) => {
       const dt = Math.min(0.05, rawDt);
       if (resolution.track(rawDt, stage)) resize();
+      checkSpeed(rawDt);
       if (debug.manual) return;
       driver.tick(performance.now());
       frame(dt, true);

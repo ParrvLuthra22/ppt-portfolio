@@ -43,7 +43,8 @@ export interface PillSnapshot {
 }
 
 export interface DeckSnapshot {
-  status: "loading" | "ready" | "failed";
+  /** failed: no WebGL 2 renderer. lite: the Intro ran too slowly; the site falls back to its text version. */
+  status: "loading" | "ready" | "failed" | "lite";
   chapters: readonly ChapterInfo[];
   cur: number;
   beat: number;

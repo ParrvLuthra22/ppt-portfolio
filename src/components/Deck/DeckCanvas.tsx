@@ -13,13 +13,11 @@ import { Demos } from "@/components/Demos";
 import { Notes } from "./Notes";
 import { Pill, RouterBridge } from "./Pill";
 import { ReplayButton } from "./ReplayButton";
-import { useDeck } from "./useDeck";
 
 /** Mounts the canvas and owns the single engine instance (see acquireEngine). */
 export default function DeckCanvas() {
   const ref = useRef<HTMLCanvasElement>(null);
   const spacer = useRef<HTMLDivElement>(null);
-  const failed = useDeck((s) => s.status === "failed");
 
   useEffect(() => {
     const canvas = ref.current;
@@ -44,15 +42,6 @@ export default function DeckCanvas() {
       <Pill />
       <Demos />
       <RouterBridge />
-      {failed && (
-        <div className={styles.err}>
-          <div>
-            {ui.webglError.title}
-            <br />
-            <span>{ui.webglError.body}</span>
-          </div>
-        </div>
-      )}
     </>
   );
 }
