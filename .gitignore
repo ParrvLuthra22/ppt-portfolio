@@ -48,3 +48,6 @@ next-env.d.ts
 
 # parity screenshots (regenerate with pnpm qa:parity)
 /qa/parity/*.png
+
+# e2e screenshots, diffs and results (pnpm test:e2e; a CI artifact)
+/qa/shots/

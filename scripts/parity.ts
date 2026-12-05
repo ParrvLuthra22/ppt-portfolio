@@ -4,7 +4,7 @@
  *   pnpm qa:parity                       # builds, then runs this script
  *   PARITY_ONLY=4,8 pnpm exec tsx scripts/parity.ts   # some scenes, no build
  *
- * Serves legacy/ from an in-process static server, starts `next start`,
+ * Serves legacy/ in process (scripts/legacy-server.ts), starts `next start`,
  * drives both decks to the same __deck.go(scene, beat, bt) point with manual
  * stepping, screenshots both at 1600x900 in Chromium (SwiftShader), and
  * writes legacy | new side by side to qa/parity/, plus report.md.
@@ -13,10 +13,10 @@
  * by a few levels; "visible" counts pixels off by more than 24/255.
  */
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
-import { extname, join, normalize, resolve } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
+import { serveLegacy } from "./legacy-server";
 
 const ROOT = resolve(__dirname, "..");
 const OUT = join(ROOT, "qa", "parity");
@@ -42,26 +42,6 @@ interface Row {
   bt: number;
   visiblePct: number;
   meanDiff: number;
-}
-
-function serveLegacy(): Promise<Server> {
-  const dir = join(ROOT, "legacy");
-  const types: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css" };
-  const server = createServer(async (req, res) => {
-    const path = normalize(decodeURIComponent((req.url ?? "/").split("?")[0]));
-    const file = join(dir, path === "/" ? "index.html" : path);
-    if (!file.startsWith(dir)) {
-      res.writeHead(403).end();
-      return;
-    }
-    try {
-      const body = await readFile(file);
-      res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream" }).end(body);
-    } catch {
-      res.writeHead(404).end();
-    }
-  });
-  return new Promise((ok) => server.listen(LEGACY_PORT, () => ok(server)));
 }
 
 async function waitFor(url: string, ms = 60000): Promise<void> {
@@ -117,6 +97,9 @@ async function capture(page: Page, scene: number, beat: number, bt: number): Pro
     },
     [scene, beat, bt] as const,
   );
+  // DOM chrome (the Open project pill, demo docks) fades in real time, 0.5 s; the canvas is
+  // frozen between steps, so waiting lets a pill from the previous scene finish leaving
+  await page.waitForTimeout(700);
   return page.screenshot({ type: "png" });
 }
 
@@ -168,7 +151,7 @@ const sampleBt = (b: Beat): number => b.dur + 0.5 * Math.min(b.hold, 3);
 async function main(): Promise<void> {
   await mkdir(OUT, { recursive: true });
   const only = process.env.PARITY_ONLY?.split(",").map(Number);
-  const legacy = await serveLegacy();
+  const legacy = await serveLegacy(LEGACY_PORT);
   const next = startNext();
   const errors: string[] = [];
   let browser: Browser | null = null;

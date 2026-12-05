@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "prepare": "git config core.hooksPath .githooks",
-    "qa:parity": "next build && tsx scripts/parity.ts"
+    "qa:parity": "next build && tsx scripts/parity.ts",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
@@ -19,13 +21,17 @@
     "three": "0.170.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@types/node": "^20",
+    "@types/pngjs": "^6.0.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "~0.170.0",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
+    "pixelmatch": "^8.0.0",
     "playwright": "^1.65.2",
+    "pngjs": "^7.0.0",
     "tsx": "^4.23.15",
     "typescript": "^5"
   },
