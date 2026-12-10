@@ -36,7 +36,6 @@ export const ui = {
   /** Project panels and the standalone /work pages. Not in legacy. */
   work: {
     openProject: "Open project",
-    openProjectAria: (title: string) => `Open project: ${title}`,
     /** The pill in chapters with more than one project names the one it opens. */
     openNamed: (title: string) => `Open ${title}`,
     /** Key that opens the panel from the film. */

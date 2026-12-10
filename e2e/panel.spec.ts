@@ -6,7 +6,7 @@ test("panel opens and closes with the URL in sync", async ({ page }) => {
   const tl = await timeline(page);
   const last = chapterRests(tl, CH.vantage).at(-1) ?? NaN;
   await seek(page, last);
-  const pill = page.getByRole("button", { name: "Open project: Vantage" });
+  const pill = page.getByRole("button", { name: "Open project", exact: true });
   await expect(pill).toBeVisible();
   const T0 = await filmT(page);
   const dlg = page.locator("[aria-modal=true]:visible");
@@ -68,7 +68,7 @@ for (const [key, ch, want] of SHARED) {
     await openFilm(page, `#${key}`);
     const rests = chapterRests(await timeline(page), ch);
     expect(rests).toHaveLength(want.length);
-    const pill = page.locator('button[aria-label^="Open project"]');
+    const pill = page.locator("button[data-pill]");
     for (const [i, title] of want.entries()) {
       await seek(page, rests[i], 3500);
       if (!title) {
@@ -76,7 +76,7 @@ for (const [key, ch, want] of SHARED) {
         continue;
       }
       await expect(pill).toBeVisible();
-      await expect(pill).toContainText(`Open ${title}`);
+      await expect(pill).toHaveAccessibleName(`Open ${title}`);
       await page.keyboard.press("o");
       await expect(page).toHaveURL(new RegExp(`/work/${title.toLowerCase()}$`));
       await page.keyboard.press("Escape");

@@ -34,7 +34,7 @@ export function Pill() {
       className={`${styles.pill} ${on ? styles.pillOn : ""}`}
       style={{ left: pill.x, top: pill.y }}
       inert={!on}
-      aria-label={ui.work.openProjectAria(project.title)}
+      data-pill
       onClick={(e) => {
         // focus comes back here when the panel closes (Safari doesn't focus buttons on click)
         e.currentTarget.focus({ preventScroll: true });
