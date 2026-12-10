@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { Instrument_Serif, Inter_Tight, JetBrains_Mono } from "next/font/google";
 import { SiteAnalytics } from "@/components/Analytics/SiteAnalytics";
 import { MODE_SCRIPT } from "@/components/Static/mode";
-import { personSchema, seo } from "@/content";
-import { SITE_URL } from "./site";
+import { personSchema, seo, SITE_URL } from "@/content";
 import "./globals.css";
 
 const serif = Instrument_Serif({
