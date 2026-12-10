@@ -51,3 +51,7 @@ next-env.d.ts
 
 # e2e screenshots, diffs and results (pnpm test:e2e; a CI artifact)
 /qa/shots/
+
+# exported Claude Code transcripts
+*local-command-caveat*.txt
+*.transcript.txt
