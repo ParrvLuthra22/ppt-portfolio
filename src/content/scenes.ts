@@ -91,7 +91,7 @@ export const scenes = {
   agents: {
     headlineLines: ["Agents that check", "each other’s work."],
     mmasStackLine: mmas.stack.join(SEP),
-    anvilFooter: `${[...anvil.stack, anvil.facts[1]].join(SEP)}   ·   ${anvil.status}${SEP}${anvil.links[0].label}`,
+    anvilFooter: [[...anvil.stack, anvil.facts[1]].filter(Boolean).join(SEP), [anvil.status, anvil.links[0]?.label].filter(Boolean).join(SEP)].filter(Boolean).join("   ·   "),
   },
 
   upsosh: {
