@@ -25,7 +25,10 @@ export const drishti = {
   // TODO(parrv): period — when was Drishti built?
   status: "Open source under MIT",
   stack: drishtiStack,
-  links: [{ label: "github.com/ParrvLuthra22/Drishti", href: "https://github.com/ParrvLuthra22/Drishti" }],
+  links: [
+    { label: "github.com/ParrvLuthra22/Drishti", href: "https://github.com/ParrvLuthra22/Drishti" },
+    { label: "huggingface.co/Parrv/drishti-fight-detector", href: "https://huggingface.co/Parrv/drishti-fight-detector", kind: "Model on Hugging Face" },
+  ],
   facts: drishtiFacts,
   /* Explore mode. Monitor titles and live counts come from the simulation (see scenes.drishti.demo). */
   hotspots: {
@@ -54,7 +57,6 @@ export const vantage = {
   stack: [],
   links: [
     { label: "github.com/ParrvLuthra22/vantage", href: "https://github.com/ParrvLuthra22/vantage" },
-    // TODO(parrv): PyPI URL for vantage-sdk (legacy names the package but gives no link).
   ],
   facts: [
     "Self-hosted observability and evaluation for LLM agents.",
@@ -73,7 +75,7 @@ export const vantage = {
   },
   stats: [
     { value: "Self-hosted", label: "your traces stay on your servers" },
-    { value: "vantage-sdk", label: "pip install, from PyPI" },
+    { value: "vantage-observability", label: "install from GitHub" },
     { value: "MIT", label: "github.com/ParrvLuthra22/vantage" },
   ],
 } as const satisfies Project;
@@ -91,8 +93,9 @@ export const vesper = {
   // TODO(parrv): period — when was Vesper built?
   // TODO(parrv): status — is Vesper open source / released / in progress?
   stack: ["Groq", "FastAPI", "Tauri", "MCP"],
-  // TODO(parrv): links — repo URL for Vesper, if public.
-  links: [],
+  links: [
+    { label: "github.com/ParrvLuthra22/vesper", href: "https://github.com/ParrvLuthra22/vesper" },
+  ],
   facts: vesperFacts,
   /* Explore mode. The orb's states are how the deck draws Vesper; the rings are a reading of the fact above. */
   hotspots: {
@@ -121,8 +124,9 @@ export const friday = {
   // TODO(parrv): period — when was Friday built?
   // TODO(parrv): status — is Friday retired, archived, open source?
   stack: ["LangGraph", "Whisper", "Vosk", "Kokoro", "ChromaDB", "AppleScript"],
-  // TODO(parrv): links — repo URL for Friday, if public.
-  links: [],
+  links: [
+    { label: "github.com/ParrvLuthra22/aiassistantadvanced", href: "https://github.com/ParrvLuthra22/aiassistantadvanced" },
+  ],
   facts: [
     "Whisper, Vosk and Kokoro to listen and speak, ChromaDB for memory, and AppleScript bridges to drive the Mac.",
     "Everything Vesper does better, Friday taught me first.",
@@ -139,8 +143,10 @@ export const mmas = {
   // TODO(parrv): period — when was MMAS built?
   // TODO(parrv): status — open source / deployed / archived?
   stack: ["LangChain", "Groq", "Tavily", "Streamlit"],
-  // TODO(parrv): links — repo URL and live Streamlit URL for MMAS, if public.
-  links: [],
+  links: [
+    { label: "github.com/ParrvLuthra22/MMAS", href: "https://github.com/ParrvLuthra22/MMAS" },
+    { label: "multimodelagentsystem.streamlit.app", href: "https://multimodelagentsystem.streamlit.app/", kind: "Live demo (may take ~30 s to wake)" },
+  ],
   facts: [
     "Search finds sources, Reader pulls out the facts, Writer drafts, and Critic sends the draft back until it holds up.",
   ],
@@ -163,7 +169,9 @@ export const anvil = {
   period: "2026",
   status: "v1.0",
   stack: ["Python", "Textual", "Docker"],
-  links: [{ label: "github.com/ParrvLuthra22/anvil", href: "https://github.com/ParrvLuthra22/anvil" }],
+  links: [
+    { label: "github.com/ParrvLuthra22/anvil", href: "https://github.com/ParrvLuthra22/anvil" },
+  ],
   facts: [
     "Give it a GitHub issue URL: it clones the repo itself, works inside a Docker sandbox (git worktrees when Docker isn’t there) and runs from a Textual TUI.",
     "multi-language repos",
@@ -192,8 +200,10 @@ export const upsosh = {
   hotspots: {
     pin: { title: "Event", body: "An example of the small events upSosh lists. Free to host, ₹25 flat to book.", demo: true },
   },
-  // TODO(parrv): links — live URL for upSosh (and repo, if public).
-  links: [],
+  links: [
+    { label: "github.com/ParrvLuthra22/upSosh", href: "https://github.com/ParrvLuthra22/upSosh" },
+    { label: "up-sosh.vercel.app", href: "https://up-sosh.vercel.app/" },
+  ],
   facts: [
     "Co-founded with Aadit Vachher.",
     "Run clubs, house parties, cooking classes, college speaker nights. Built for 18 to 30 year olds who host them and go to them.",
@@ -212,8 +222,10 @@ export const creatorlyff = {
   // TODO(parrv): period — when was CreatorLyff built?
   status: "Live",
   stack: ["MERN"],
-  // TODO(parrv): links — live URL for CreatorLyff (it's tagged LIVE) and repo, if public.
-  links: [],
+  links: [
+    { label: "github.com/ParrvLuthra22/creatormarketplace", href: "https://github.com/ParrvLuthra22/creatormarketplace" },
+    { label: "creatormarketplace.vercel.app", href: "https://creatormarketplace.vercel.app" },
+  ],
   facts: [],
   wall: { tag: "LIVE", footer: "MERN" },
 } as const satisfies Project;
@@ -229,8 +241,9 @@ export const lccTracker = {
   // TODO(parrv): status — in use by LCC? live?
   // TODO(parrv): stack — legacy lists features (job ingestion, admin review, student portal), not the stack.
   stack: [],
-  // TODO(parrv): links — repo / live URL, if public.
-  links: [],
+  links: [
+    { label: "github.com/ParrvLuthra22/lcc-scraper", href: "https://github.com/ParrvLuthra22/lcc-scraper" },
+  ],
   facts: ["job ingestion", "admin review", "student portal"],
   wall: { tag: "TEAM OF FOUR", footer: "job ingestion · admin review · student portal" },
 } as const satisfies Project;
@@ -244,7 +257,6 @@ export const echosphere = {
   // TODO(parrv): period — which hackathon, and when?
   // TODO(parrv): status — any placing or result at the hackathon?
   stack: ["Agora Conversational AI"],
-  // TODO(parrv): links — repo / demo URL, if public.
   links: [],
   facts: [],
   wall: { tag: "VOICE AI HACKATHON", footer: "Agora Conversational AI" },
@@ -259,8 +271,9 @@ export const complaintDashboard = {
   // TODO(parrv): period — when was it built?
   // TODO(parrv): status — live / in use / archived?
   stack: ["Groq", "Next.js", "Neon", "Prisma"],
-  // TODO(parrv): links — repo / live URL, if public.
-  links: [],
+  links: [
+    { label: "github.com/ParrvLuthra22/aicomplaintregistrationdashboard", href: "https://github.com/ParrvLuthra22/aicomplaintregistrationdashboard" },
+  ],
   facts: [],
   wall: { tag: "AI", footer: "Groq · Next.js · Neon · Prisma" },
 } as const satisfies Project;
@@ -274,8 +287,9 @@ export const garmentPos = {
   // TODO(parrv): period — when was it built?
   // TODO(parrv): status — in use at the shop?
   stack: ["Next.js", "SQLite"],
-  // TODO(parrv): links — none expected for a client build; confirm.
-  links: [],
+  links: [
+    { label: "github.com/ParrvLuthra22/garment-pos", href: "https://github.com/ParrvLuthra22/garment-pos" },
+  ],
   facts: [],
   wall: { tag: "RETAIL", footer: "Next.js · SQLite" },
 } as const satisfies Project;
@@ -289,7 +303,7 @@ export const dermFunnel = {
   // TODO(parrv): period — when was it built?
   // TODO(parrv): status — live?
   stack: ["Next.js", "AWS RDS", "PhonePe"],
-  // TODO(parrv): links — live URL, if you can share it.
+  // TODO(parrv): links — repo link not approved yet. Client build: never link the live site.
   links: [],
   facts: [],
   wall: { tag: "HEALTHCARE", footer: "Next.js · AWS RDS" },
@@ -305,8 +319,10 @@ export const dripTheka = {
   // TODO(parrv): period — when did Drip Theka launch?
   // TODO(parrv): status — live?
   stack: ["Next.js 15", "Neon", "Drizzle", "Razorpay"],
-  // TODO(parrv): links — live store URL.
-  links: [],
+  links: [
+    { label: "github.com/ParrvLuthra22/dripTheka", href: "https://github.com/ParrvLuthra22/dripTheka" },
+    { label: "drip-theka.vercel.app", href: "https://drip-theka.vercel.app" },
+  ],
   facts: [],
   wall: { tag: "BRAND  ·  CO-FOUNDER", footer: "Next.js 15 · Neon · Drizzle · Razorpay" },
 } as const satisfies Project;
@@ -320,8 +336,10 @@ export const zuary = {
   // TODO(parrv): period — when did it launch?
   // TODO(parrv): status — live?
   stack: ["Next.js 15", "Neon", "Drizzle", "Razorpay", "Vercel"],
-  // TODO(parrv): links — live store URL.
-  links: [],
+  links: [
+    { label: "github.com/ParrvLuthra22/Zuary", href: "https://github.com/ParrvLuthra22/Zuary" },
+    { label: "zuary.vercel.app", href: "https://zuary.vercel.app" },
+  ],
   facts: [],
   wall: { tag: "BRAND", footer: "Next.js 15 · Neon · Drizzle · Razorpay · Vercel" },
 } as const satisfies Project;
@@ -335,7 +353,6 @@ export const coolcliq = {
   // TODO(parrv): period — when was it built?
   // TODO(parrv): status — live?
   stack: ["Next.js"],
-  // TODO(parrv): links — live URL.
   links: [],
   facts: [],
   wall: { tag: "SAAS", footer: "Next.js" },
@@ -351,7 +368,6 @@ export const decisionReplay = {
   // TODO(parrv): status — outcome of the challenge, if you want it shown.
   // TODO(parrv): stack — legacy only says "built in a week".
   stack: [],
-  // TODO(parrv): links — repo / demo URL, if public.
   links: [],
   facts: ["built in a week"],
   wall: { tag: "HIRING CHALLENGE", footer: "built in a week" },

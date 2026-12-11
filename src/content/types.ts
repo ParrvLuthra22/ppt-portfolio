@@ -7,6 +7,8 @@
 export interface Link {
   readonly label: string;
   readonly href: string;
+  /** What the link is, where "GitHub" or "Live" would not say it. */
+  readonly kind?: string;
   /** Accessible name when the visible label is not descriptive enough. */
   readonly ariaLabel?: string;
 }

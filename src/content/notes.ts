@@ -16,7 +16,7 @@ export const notes = {
     "Vantage: self-hosted observability and evaluation for LLM agents. This is one agent run, drawn as it happens.",
     "Every step is a span: the plan, each model call, each tool call. Here a fetch times out, and you can see exactly what the agent did next.",
     "Then the run is scored. Evals run over the traces, so a change that quietly breaks the agent shows up before users find it.",
-    "It’s open source under MIT, installable as vantage-sdk from PyPI, and runs on your own servers.",
+    "It’s open source under MIT, installable from GitHub as vantage-observability, and runs on your own servers.",
   ],
   vesper: [
     "Vesper: an AI agent runtime for macOS, with a butler’s manners.",

@@ -105,7 +105,7 @@ export function ProjectBody({ project: p, variant }: { project: Project; variant
             {p.links.map((l) => (
               <li key={l.href}>
                 <a href={l.href} target="_blank" rel="noopener" aria-label={l.ariaLabel}>
-                  <span className={styles.linkKind}>{linkKind(l.href)}</span>
+                  <span className={styles.linkKind}>{l.kind ?? linkKind(l.href)}</span>
                   <span className={styles.linkUrl}>{l.label}</span>
                   <span aria-hidden>↗</span>
                 </a>
