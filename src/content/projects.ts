@@ -49,6 +49,7 @@ export const vantage = {
   slug: "vantage",
   title: "Vantage",
   eyebrow: "AGENT OBSERVABILITY  ·  EVALS",
+  install: 'pip install "git+https://github.com/ParrvLuthra22/vantage.git#subdirectory=packages/sdk"',
   oneLiner: "See what your agent actually did.",
   // TODO(parrv): role — solo build or team? If team, your exact part.
   // TODO(parrv): period — when was Vantage built?

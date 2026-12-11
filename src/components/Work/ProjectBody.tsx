@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { nextProject, ui, type Project } from "@/content";
 import { ArchitectureFlow } from "./ArchitectureFlow";
+import { CopyCommand } from "./CopyCommand";
 import { titleId } from "./ids";
 import styles from "./Work.module.css";
 
@@ -11,7 +12,8 @@ const linkKind = (href: string) => (new URL(href).hostname.endsWith("github.com"
 
 /**
  * Everything the work page and the panel say about a project. Server-rendered
- * static HTML: no client code, so the standalone page works without JavaScript.
+ * static HTML, so the standalone page works without JavaScript (the one client
+ * piece is the copy button, and the command it copies is in the HTML).
  * Sections the content does not have are left out rather than filled in.
  */
 export function ProjectBody({ project: p, variant }: { project: Project; variant: "panel" | "page" }) {
@@ -95,6 +97,13 @@ export function ProjectBody({ project: p, variant }: { project: Project; variant
               <li key={s}>{s}</li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {p.install && (
+        <section className={styles.section}>
+          <h3 className={styles.label}>{ui.work.install}</h3>
+          <CopyCommand command={p.install} />
         </section>
       )}
 

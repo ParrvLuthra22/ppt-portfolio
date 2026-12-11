@@ -37,6 +37,8 @@ export interface Project {
   readonly status?: string;
   readonly stack: readonly string[];
   readonly links: readonly Link[];
+  /** A shell command that installs it, shown as a copyable block on the work page and panel. */
+  readonly install?: string;
   /** Exact sentences from the deck, in the order the deck shows them. */
   readonly facts: readonly string[];
   readonly architecture?: { readonly steps: readonly string[] };

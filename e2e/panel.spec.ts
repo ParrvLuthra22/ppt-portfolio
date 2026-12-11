@@ -91,3 +91,23 @@ test("a direct visit to /work/<slug> is a standalone page", async ({ page }) => 
   await expect(page.locator("canvas")).toHaveCount(0);
   await expect(page.locator("[aria-modal=true]:visible")).toHaveCount(0);
 });
+
+test("the Vantage install command is on its page and panel, and copies", async ({ page, context }) => {
+  const command = 'pip install "git+https://github.com/ParrvLuthra22/vantage.git#subdirectory=packages/sdk"';
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const copy = page.getByRole("button", { name: "Copy the install command" });
+  const check = async () => {
+    await expect(page.locator("code:visible")).toHaveText(command);
+    await page.evaluate(() => navigator.clipboard.writeText(""));
+    await copy.click();
+    await expect(copy).toHaveText("Copied");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(command);
+  };
+  await page.goto("/work/vantage", { waitUntil: "networkidle" });
+  await check();
+  await openFilm(page, "#vantage");
+  await seek(page, chapterRests(await timeline(page), CH.vantage).at(-1) ?? NaN);
+  await page.keyboard.press("o");
+  await expect(page.locator("[aria-modal=true]:visible")).toBeVisible();
+  await check();
+});

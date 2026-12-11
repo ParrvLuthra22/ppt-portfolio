@@ -86,6 +86,39 @@
   font: 400 13px/1.2 var(--font-sans), system-ui, sans-serif;
   color: var(--bone);
 }
+.command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid rgba(239, 233, 223, 0.18);
+  border-radius: 12px;
+  background: rgba(239, 233, 223, 0.04);
+}
+.command pre {
+  flex: 1 1 260px;
+  min-width: 0;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.command code {
+  font: 400 13px/1.6 var(--font-mono), ui-monospace, monospace;
+  color: var(--bone);
+  user-select: all;
+}
+.command button {
+  min-width: 76px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid rgba(239, 233, 223, 0.3);
+  border-radius: 999px;
+  background: none;
+  color: var(--bone);
+  font: 500 13px/1 var(--font-sans), system-ui, sans-serif;
+  cursor: pointer;
+}
 .links {
   margin: 0;
   padding: 0;
