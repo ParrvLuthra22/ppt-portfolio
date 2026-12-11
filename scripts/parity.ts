@@ -73,7 +73,11 @@ async function openDeck(browser: Browser, url: string, errors: string[], label: 
   await page.mouse.move(W / 2, H / 2); // pointer parallax at zero in both decks (see e2e/deck.ts)
   await page.waitForTimeout(3000); // fonts in, loading screen gone
   await page.evaluate(() => {
-    if (window.__deck) window.__deck.manual = true;
+    const d = window.__deck;
+    if (!d) return;
+    d.manual = true;
+    d.go(0, 0, 0);
+    d.step(0.5); // snaps the eased pointer to the parked position (see e2e/deck.ts)
   });
   return page;
 }

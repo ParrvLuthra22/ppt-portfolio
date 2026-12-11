@@ -28,9 +28,16 @@ export async function openManual(browser: Browser, url: string, errors: string[]
   // pointermove from (0,0), which swings the camera to the corner in one deck and not the other;
   // parking the pointer at the centre pins the parallax at zero in both, before the real-time run.
   await page.mouse.move(800, 450);
-  await page.waitForTimeout(3000); // fonts in, loading screen gone, smoothed pointer settled at 0
+  await page.waitForTimeout(3000); // fonts in, loading screen gone
+  // The pointer is eased only inside rendered frames (min(1, dt * 2.5) per frame, dt capped at 0.05
+  // in the live loop), so on a slow runner a stray event is still decaying after any fixed wait.
+  // One manual step of dt >= 0.4 snaps it to the parked position.
   await page.evaluate(() => {
-    if (window.__deck) window.__deck.manual = true;
+    const d = window.__deck;
+    if (!d) return;
+    d.manual = true;
+    d.go(0, 0, 0);
+    d.step(0.5);
   });
   return page;
 }
